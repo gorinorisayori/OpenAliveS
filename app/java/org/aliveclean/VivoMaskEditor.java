@@ -29,22 +29,22 @@ final class VivoMaskEditor {
         LinearLayout body=new LinearLayout(host);body.setOrientation(1);body.setBackgroundColor(0xff101114);
         body.setPadding(dp(16),dp(12),dp(16),dp(16));
         LinearLayout heading=new LinearLayout(host);body.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));
-        TextView cancel=action("取消",()->dialog.dismiss());cancel.setOnClickListener(v->dialog.dismiss());heading.addView(cancel,new LinearLayout.LayoutParams(dp(60),-1));
-        TextView title=label(subject?"主体蒙版":"涂抹范围",18);heading.addView(title,new LinearLayout.LayoutParams(0,-1,1));
-        done=action("完成",this::save);heading.addView(done,new LinearLayout.LayoutParams(dp(60),-1));
-        status=label(subject?"白色选区为主体，背景自动取反；可用画笔修边":"涂抹需要产生动态效果的区域",13);
+        TextView cancel=action("Cancel",()->dialog.dismiss());cancel.setOnClickListener(v->dialog.dismiss());heading.addView(cancel,new LinearLayout.LayoutParams(dp(60),-1));
+        TextView title=label(subject?"Subject mask":"Paint area",18);heading.addView(title,new LinearLayout.LayoutParams(0,-1,1));
+        done=action("Done",this::save);heading.addView(done,new LinearLayout.LayoutParams(dp(60),-1));
+        status=label(subject?"White is the subject; the background is its inverse. Use the brush to fix edges":"Paint the area that should move",13);
         status.setTextColor(0xffb8bcc6);body.addView(status,new LinearLayout.LayoutParams(-1,dp(42)));
         canvas=new CanvasView(host,photo,existing);body.addView(canvas,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout tools=new LinearLayout(host);body.addView(tools,new LinearLayout.LayoutParams(-1,dp(48)));
-        addTool(tools,"画笔",()->{canvas.erase=false;canvas.boxMode=false;status.setText("画笔：增加选区");});
-        addTool(tools,"擦除",()->{canvas.erase=true;canvas.boxMode=false;status.setText("擦除：移除选区");});
-        addTool(tools,"撤销",canvas::undo);addTool(tools,"清空",canvas::clear);
+        addTool(tools,"Brush",()->{canvas.erase=false;canvas.boxMode=false;status.setText("Brush: add to the selection");});
+        addTool(tools,"Erase",()->{canvas.erase=true;canvas.boxMode=false;status.setText("Erase: remove from the selection");});
+        addTool(tools,"Undo",canvas::undo);addTool(tools,"Clear",canvas::clear);
         if(subject){LinearLayout generate=new LinearLayout(host);body.addView(generate,new LinearLayout.LayoutParams(-1,dp(48)));
-            addTool(generate,"框选主体",()->{canvas.boxMode=true;status.setText("拖动框选主体，再点生成；复杂边缘可用画笔修补");});
-            addTool(generate,"自动识别",()->{canvas.box.set(0,0,1,1);generate();});
-            addTool(generate,"识别框选",this::generate);
+            addTool(generate,"Box subject",()->{canvas.boxMode=true;status.setText("Drag a box around the subject, then detect; fix complex edges with the brush");});
+            addTool(generate,"Auto detect",()->{canvas.box.set(0,0,1,1);generate();});
+            addTool(generate,"Detect box",this::generate);
         }
-        TextView brush=label("画笔大小",12);body.addView(brush);
+        TextView brush=label("Brush size",12);body.addView(brush);
         SeekBar size=new SeekBar(host);size.setMax(95);size.setProgress(25);body.addView(size,new LinearLayout.LayoutParams(-1,dp(38)));
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}public void onProgressChanged(SeekBar s,int value,boolean user){canvas.brush=(value+5)/1000f;}});
         FrameLayout insets=new FrameLayout(host);insets.addView(body,new FrameLayout.LayoutParams(-1,-1));VivoUi.fitSystemBars(insets);
@@ -58,16 +58,16 @@ final class VivoMaskEditor {
     private TextView action(String text,Runnable action){TextView v=label(text,15);v.setOnClickListener(w->{if(!saving)action.run();});return v;}
     private void addTool(LinearLayout row,String text,Runnable action){row.addView(action(text,action),new LinearLayout.LayoutParams(0,-1,1));}
     private void generate(){
-        if(saving)return;saving=true;done.setEnabled(false);canvas.setEnabled(false);status.setText("正在本机识别主体…");
+        if(saving)return;saving=true;done.setEnabled(false);canvas.setEnabled(false);status.setText("Detecting the subject on this device…");
         final Bitmap input=canvas.photo.copy(Bitmap.Config.ARGB_8888,false);final RectF box=new RectF(canvas.box);
         final VivoSubjectMask.Job job=new VivoSubjectMask.Job();segmentation=job;
         new Thread(()->{Bitmap result=null;Exception failure=null;
             try{result=job.generate(host.getApplicationContext(),input,box);}catch(Exception|LinkageError e){failure=new Exception(e);}finally{input.recycle();}
             final Bitmap ready=result;final Exception error=failure;
             main.post(()->{if(disposed){if(ready!=null)ready.recycle();return;}saving=false;done.setEnabled(true);canvas.setEnabled(true);
-                if(error!=null){status.setText("生成失败，请手动涂抹："+error.getMessage());return;}
+                if(error!=null){status.setText("Detection failed; paint by hand: "+error.getMessage());return;}
                 canvas.snapshot();new Canvas(canvas.mask).drawBitmap(ready,null,new Rect(0,0,canvas.mask.getWidth(),canvas.mask.getHeight()),null);ready.recycle();canvas.boxMode=false;canvas.invalidate();
-                status.setText("已生成主体蒙版；请检查边缘，画笔添加、擦除修整");
+                status.setText("Subject mask ready; check the edges and fix them with brush and erase");
             });
         },"VivoSubjectMask").start();
     }
@@ -75,9 +75,9 @@ final class VivoMaskEditor {
         if(saving)return;saving=true;done.setEnabled(false);canvas.setEnabled(false);
         Bitmap snapshot=canvas.mask.copy(Bitmap.Config.ARGB_8888,false);String name="vivo-"+UUID.randomUUID()+"-"+(subject?"subject":"paint")+".png";
         new Thread(()->{Exception error=null;try(FileOutputStream output=host.openFileOutput(name,0)){
-            if(!snapshot.compress(Bitmap.CompressFormat.PNG,100,output))throw new java.io.IOException("蒙版保存失败");output.getFD().sync();
+            if(!snapshot.compress(Bitmap.CompressFormat.PNG,100,output))throw new java.io.IOException("Could not save the mask");output.getFD().sync();
         }catch(Exception e){error=e;}finally{snapshot.recycle();}
-        final Exception failure=error;main.post(()->{if(disposed||failure!=null){host.deleteFile(name);if(!disposed){saving=false;canvas.setEnabled(true);done.setEnabled(true);status.setText("保存失败，请重试");}return;}saved.save(name);dialog.dismiss();});
+        final Exception failure=error;main.post(()->{if(disposed||failure!=null){host.deleteFile(name);if(!disposed){saving=false;canvas.setEnabled(true);done.setEnabled(true);status.setText("Could not save; try again");}return;}saved.save(name);dialog.dismiss();});
         },"VivoMaskSave").start();
     }
     private static final class CanvasView extends View implements AutoCloseable {

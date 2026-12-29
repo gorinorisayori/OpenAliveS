@@ -31,7 +31,7 @@ final class VivoVideoTexture implements AutoCloseable {
             GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE);
             GLES30.glGenFramebuffers(1,id,0);fbo=id[0];GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,fbo);
             GLES30.glFramebufferTexture2D(GLES30.GL_DRAW_FRAMEBUFFER,GLES30.GL_COLOR_ATTACHMENT0,GLES30.GL_TEXTURE_2D,target,0);
-            if(GLES30.glCheckFramebufferStatus(GLES30.GL_DRAW_FRAMEBUFFER)!=GLES30.GL_FRAMEBUFFER_COMPLETE)throw new IllegalStateException("视频纹理不可渲染");
+            if(GLES30.glCheckFramebufferStatus(GLES30.GL_DRAW_FRAMEBUFFER)!=GLES30.GL_FRAMEBUFFER_COMPLETE)throw new IllegalStateException("The video texture cannot be rendered");
             createProgram();GLES30.glGenVertexArrays(1,id,0);vao=id[0];
             stream=new SurfaceTexture(external);stream.setDefaultBufferSize(width,height);
             stream.setOnFrameAvailableListener(s->{if(!closed){pending=true;invalidate.run();}});

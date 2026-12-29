@@ -46,7 +46,7 @@ def main():
     digest = hashlib.sha256((out/'ui.apk').read_bytes()).hexdigest()
     (out/'ui.sha256').write_text(digest+'\n', encoding='ascii')
     catalog = []
-    titles = [('moon','月球'),('snowmountain','雪山'),('geometry','几何'),('saturn','土星环'),('earth','地球家园'),('mars','红色火星')]
+    titles = [('moon','Moon'),('snowmountain','Snow Mountain'),('geometry','Geometry'),('saturn','Saturn\'s Rings'),('earth','Home Earth'),('mars','Red Mars')]
     for family,title in titles:
         apk = a.scenes / (family+'.apk')
         catalog.append({'id':family,'title':title,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'bytes':apk.stat().st_size,'lands':5 if family in ('earth','moon','mars') else 1,'clock':clock_metadata(apk)})

@@ -49,7 +49,7 @@ final class AodClockView extends AodClockFace {
         Calendar calendar=Calendar.getInstance(zone);calendar.setTimeInMillis(now);
         time.setText(DateFormat.format(full?"HH:mm":"h:mm",calendar));
         boolean chinese=locale.getLanguage().equals("zh");
-        date.setText(chinese?DateFormat.format("M月d日",calendar)+"  "+DateFormat.format("EEE",calendar):DateFormat.format(DateFormat.getBestDateTimePattern(locale,"MMMdEEE"),calendar));
+        date.setText(DateFormat.format(DateFormat.getBestDateTimePattern(locale,"MMMdEEE"),calendar));
         lunar.setVisibility(chinese?VISIBLE:GONE);
         lunar.setText(chinese?AodCalendar.lunar(now,calendar.getTimeZone().getID()):"");
         setContentDescription(time.getText()+" "+date.getText()+" "+lunar.getText());

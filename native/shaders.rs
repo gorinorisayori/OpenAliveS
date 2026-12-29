@@ -24,9 +24,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -822,17 +822,17 @@ void main () {
     vec3 position_distorted = v_origin_position +  precision_noise(v_origin_position * 1.5, vec3(0.0, 0.0, sin(u_time * 0.15))) * u_stripe_divergent;
     vec3 normal_distorted = calcNormal(position_distorted, u_time * 0.45, 1.0 + (19.0 * u_stripe_divergent));
     float ndotl_distorted = abs(dot(-rd, normal_distorted));
-    // 计算条纹颜色
+    // compute the stripe color
     vec3 stripe_color = mapColor(u_stripe_color_1.rgb, u_stripe_color_2.rgb, u_stripe_color_3.rgb, v_normal);
-    // 计算条纹纹理
-    float rim_distorted = pow(1.0 - ndotl_distorted, u_stripe_thickness/*条纹粗细*/);
-    // 将基础色和条纹进行混合
+    // compute the stripe texture
+    float rim_distorted = pow(1.0 - ndotl_distorted, u_stripe_thickness/*stripe thickness*/);
+    // mix the base color with the stripes
     vec3 finalColor = mix(u_base_color.rgb, stripe_color.rgb, rim_distorted);
 
     float ndotl = abs(dot(-rd, v_normal));
-    // 计算高光轮廓
-    float rim = pow(1.0 - ndotl, u_highlight_thickness/*条纹粗细*/);
-    // 叠加高光
+    // compute the highlight rim
+    float rim = pow(1.0 - ndotl, u_highlight_thickness/*stripe thickness*/);
+    // add the highlight
     finalColor = blendNormal(finalColor, u_highlight_color.rgb, rim * u_highlight_strength);
 
     fragColor = vec4(finalColor, u_alpha);
@@ -1107,50 +1107,50 @@ in float MaskValue;
 uniform vec3 u_eye_position;
 uniform float u_time;
 
-//@Color(边缘高光),#00FF00) aod.baseColor
+//@Color(edge highlight),#00FF00) aod.baseColor
 uniform vec4 u_base_color;
-//@Range(高光厚度,2,0,10,0.1) aod.stripeThickness
+//@Range(highlight thickness,2,0,10,0.1) aod.stripeThickness
 uniform float u_stripe_thickness;
 
-//@Color(中心,#00FF00) aod.stripeColor2
+//@Color(center,#00FF00) aod.stripeColor2
 uniform vec4 u_stripe_color_2;
-//@Color(中心外,#00FF00) aod.u_base_color_flow
+//@Color(outside center,#00FF00) aod.u_base_color_flow
 uniform vec4 u_base_color_flow;
-//@Color(中横-变亮,#FFFFFF) aod.highlightColor
+//@Color(middle band, brighten,#FFFFFF) aod.highlightColor
 uniform vec4 u_highlight_color;
-//@Range(中横强度,0.6,0,10,0.1) aod.highlightStrength
+//@Range(middle band strength,0.6,0,10,0.1) aod.highlightStrength
 uniform float u_highlight_strength;
 //uniform float u_highlight_strength1;
 
-//@Color(上条纹凹槽,#00FF00) aod.stripeColor3
+//@Color(upper stripe groove,#00FF00) aod.stripeColor3
 uniform vec4 u_stripe_color_3;
-//@Color(上球-变亮,#00FF00) aod.u_stripe_color_flow_2
+//@Color(upper ball, brighten,#00FF00) aod.u_stripe_color_flow_2
 uniform vec4 u_stripe_color_flow_2;
-//@Color(下外圈,#00FF00) aod.u_stripe_color_flow_1
+//@Color(lower outer ring,#00FF00) aod.u_stripe_color_flow_1
 uniform vec4 u_stripe_color_flow_1;
-//@Color(下最外圈),#00FF00) aod.stripeColor1
+//@Color(lower outermost ring),#00FF00) aod.stripeColor1
 uniform vec4 u_stripe_color_1;
 
 
-//@Color(流动条纹3,#00FF00) aod.u_stripe_color_flow_3
+//@Color(flowing stripe 3,#00FF00) aod.u_stripe_color_flow_3
 uniform vec4 u_stripe_color_flow_3;
 
-//@Range(条纹范围,0.4,-10,10,0.1) aod.stripeDivergent
+//@Range(stripe range,0.4,-10,10,0.1) aod.stripeDivergent
 uniform float u_stripe_divergent;
-//@Range(颜色条纹范围,0.4,-10,10,0.1) aod.u_stripe_divergent1
+//@Range(color stripe range,0.4,-10,10,0.1) aod.u_stripe_divergent1
 uniform float u_stripe_divergent1;
-//@Range(颜色条纹厚度,2,0,10,0.1) aod.u_stripe_thickness1
+//@Range(color stripe thickness,2,0,10,0.1) aod.u_stripe_thickness1
 uniform float u_stripe_thickness1;
-//@Range(高亮厚度,6,0,10,0.1) aod.highlightThickness
+//@Range(highlight thickness,6,0,10,0.1) aod.highlightThickness
 uniform float u_highlight_thickness;
-//@Range(颜色高亮厚度,6,0,10,0.1) aod.u_highlight_thickness1
+//@Range(color highlight thickness,6,0,10,0.1) aod.u_highlight_thickness1
 uniform float u_highlight_thickness1;
 
-//@Range(透明度,1,0,1,0.1) aod.alpha
+//@Range(opacity,1,0,1,0.1) aod.alpha
 uniform float u_alpha;
-//@Range(黑线抽搐,6,0,10,0.1) aod.u_positionTime
+//@Range(black line jitter,6,0,10,0.1) aod.u_positionTime
 uniform float u_positionTime;
-//@Range(黑线变化,6,0,10,0.1) aod.u_normalTime
+//@Range(black line change,6,0,10,0.1) aod.u_normalTime
 uniform float u_normalTime;
 
 
@@ -1168,17 +1168,17 @@ void main () {
     vec3 position_distorted1 = v_origin_position +  precision_noise(v_origin_position * 1.5, vec3(0.0, 0.0, sin(u_time * u_positionTime))) * u_stripe_divergent1;
     vec3 normal_distorted1 = calcNormal(position_distorted1, u_time * u_normalTime, 1.0 + (19.0 * u_stripe_divergent1));
     float ndotl_distorted1 = abs(dot(-rd, normal_distorted1));
-    // 计算条纹颜色
+    // compute the stripe color
     vec3 stripe_color1 = mapColor(u_stripe_color_flow_1.rgb, u_stripe_color_flow_2.rgb, u_stripe_color_flow_3.rgb, v_normal1);
-    // 计算条纹纹理
-    float rim_distorted1 = pow(1.0 - ndotl_distorted1, u_stripe_thickness1/*条纹粗细*/);
-    // 将基础色和条纹进行混合
+    // compute the stripe texture
+    float rim_distorted1 = pow(1.0 - ndotl_distorted1, u_stripe_thickness1/*stripe thickness*/);
+    // mix the base color with the stripes
     vec3 finalColor1 = mix(u_base_color_flow.rgb, stripe_color1.rgb, rim_distorted1);
 
     //float ndotl1 = abs(dot(-rd, v_normal1));
-    // 计算高光轮廓
-    //float rim1 = pow(1.0 - ndotl1, u_highlight_thickness1/*条纹粗细*/);
-    // 叠加高光
+    // compute the highlight rim
+    //float rim1 = pow(1.0 - ndotl1, u_highlight_thickness1/*stripe thickness*/);
+    // add the highlight
     //finalColor1 = blendNormal(finalColor1, u_highlight_color.rgb, rim1 * u_highlight_strength1);
 
 
@@ -1187,18 +1187,18 @@ void main () {
     vec3 normal_distorted = calcNormal1(position_distorted, 1.0 + (19.0 * u_stripe_divergent), dot(finalNoise, finalNoise));
     float ndotV_distorted = dot(-rd, normal_distorted)*0.5+0.5;
 
-    // 计算条纹颜色
+    // compute the stripe color
     vec3 stripe_color = mapColor(u_stripe_color_1.rgb, u_stripe_color_2.rgb, u_stripe_color_3.rgb, v_normal);
-    // 计算条纹纹理
-    float rim_distorted = pow(1.0 - ndotV_distorted, u_stripe_thickness/*条纹粗细*/);
-    // 将基础色和条纹进行混合
+    // compute the stripe texture
+    float rim_distorted = pow(1.0 - ndotV_distorted, u_stripe_thickness/*stripe thickness*/);
+    // mix the base color with the stripes
     vec3 finalColor = mix(u_base_color.rgb, stripe_color.rgb, rim_distorted);
     //vec3 finalColor = vec3(0.0);
 
     float ndotl = abs(dot(-rd, v_normal));
-    // 计算高光轮廓
-    float rim = pow(1.0 - ndotl, u_highlight_thickness/*条纹粗细*/);
-    // 叠加高光
+    // compute the highlight rim
+    float rim = pow(1.0 - ndotl, u_highlight_thickness/*stripe thickness*/);
+    // add the highlight
     finalColor += blendNormal(finalColor, u_highlight_color.rgb, rim * u_highlight_strength) * finalColor1;
 
     fragColor = vec4(finalColor, u_alpha);
@@ -1283,13 +1283,13 @@ uniform vec3 u_translation;
 uniform float u_noise_amplitude;
 uniform highp sampler2D u_Texture2D;
 
-//@Range(波纹速度X,0.2,0,1,0.01) aod.OffsetSpeedX
+//@Range(ripple speed X,0.2,0,1,0.01) aod.OffsetSpeedX
 uniform float OffsetSpeedX;// = 2.4;
-//@Range(波纹速度Y,0.2,0,1,0.01) aod.OffsetSpeedY
+//@Range(ripple speed Y,0.2,0,1,0.01) aod.OffsetSpeedY
 uniform float OffsetSpeedY;// = 0.55;
-//@Range(扰乱强度,0.5,0,5,0.1) aod.TwistScale
+//@Range(twist strength,0.5,0,5,0.1) aod.TwistScale
 uniform float TwistScale;// = 2.0;
-//@Range(波纹强度,0.5,0,5,0.1) aod.OffsetScale
+//@Range(ripple strength,0.5,0,5,0.1) aod.OffsetScale
 uniform float OffsetScale;// = 0.6;
 
 vec4 u_TwistTiling = vec4(1.0,1.0,0,0);
@@ -1298,12 +1298,12 @@ vec4 u_MainTiling = vec4(0.5,0.5,0,0);
 
 vec4 u_MaskTiling = vec4(1.0,1.0,0,0);
 
-//@Range(扰乱速度X,0.2,0,1,0.01) aod.u_TwistSpeedX
+//@Range(twist speed X,0.2,0,1,0.01) aod.u_TwistSpeedX
 uniform float u_TwistSpeedX;// = 0.05;
 
-//@Range(扰乱速度Y,0.2,0,1,0.01) aod.u_TwistSpeedY
+//@Range(twist speed Y,0.2,0,1,0.01) aod.u_TwistSpeedY
 uniform float u_TwistSpeedY;// = 0.1;
-//@Range(遮罩大小,0.2,0,1,0.01) aod.u_MaskScale
+//@Range(mask size,0.2,0,1,0.01) aod.u_MaskScale
 uniform float u_MaskScale;// = 0.5;
 
 out vec3 v_origin_position;
@@ -1379,9 +1379,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -1428,16 +1428,16 @@ void main () {
     finalColor = blendNormal(finalColor, vec3(1.0), videoColor.b);
 
     vec3 contentColor = texture(u_photo, v_content_texCoord).rgb;
-    if (u_photo_alpha < 1.0) { // aod-launcher动画, lock-launcher融合
+    if (u_photo_alpha < 1.0) { // aod-launcher animation, lock-launcher blend
         vec3 launcherTex = texture(u_launcher_effect, v_content_texCoord).rgb;
         contentColor = mix(launcherTex, contentColor, u_photo_alpha);
     }
     finalColor = blendNormal(finalColor, contentColor, videoColor.g);
 
-    // A通道要作为标志位, 传递到chromakey_blend_frag中, 使得三界混合的图像能够约束在息屏特效的绿屏范围内
-    // 0: 最终颜色使用混合色, 1: 最终颜色使用黑色, 之所以不让1定义为混合色,
-    // 因为chromakey的网格是个方形网格, 屏幕上不是所有像素都能够走到片元着色器中渲染, 而没有走进片元着色器的像素使用的是清屏颜色,
-    // a通道的值是1, 这会导致那些使用清屏颜色的像素, 最终渲染为混合色, 即没有约束在绿屏范围内
+    // the A channel is a flag passed to chromakey_blend_frag, so the three-scene blend stays inside the green screen area of the AOD effect
+    // 0: the final color is the mixed color, 1: the final color is black. 1 is not used for the mixed color
+    // the chromakey mesh is square, so not every screen pixel reaches the fragment shader; the ones that do not keep the clear color,
+    // whose alpha is 1. Those pixels would end up with the mixed color, outside the green screen area
     fragColor = vec4(finalColor, 1.0 - videoColor.g);
 }
 
@@ -1508,9 +1508,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -1638,9 +1638,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -1661,12 +1661,12 @@ vec3 blendOverlay(vec3 base, vec3 blend, float opacity) {
     return (blendOverlay(base, blend) * opacity + base * (1.0 - opacity));
 }
 
-uniform sampler2D u_aod_effect; // aod特效纹理
-uniform sampler2D u_lock_effect; // lock特效纹理
-uniform sampler2D u_launcher_effect; // launcher特效纹理
-uniform vec3 u_ratio; // aod、lock、launcher三界比率系数
-uniform float u_dark_strength; // 深色强度
-uniform bool u_support_lock_launcher_blend; // 是否支持lock和launcher融合, 解决融合造成的重影问题, 0: 不支持, 1: 支持
+uniform sampler2D u_aod_effect; // aod effect texture
+uniform sampler2D u_lock_effect; // lock effect texture
+uniform sampler2D u_launcher_effect; // launcher effect texture
+uniform vec3 u_ratio; // ratio of the three scenes: aod, lock, launcher
+uniform float u_dark_strength; // dark strength
+uniform bool u_support_lock_launcher_blend; // whether lock and launcher may blend; avoids ghosting caused by blending. 0: no, 1: yes
 
 in vec2 v_texCoord0;
 
@@ -1674,31 +1674,31 @@ out vec4 o_fragColor;
 
 void main() {
     vec3 contentColor;
-    if (u_ratio.x > 0.999999) { // 只渲染aod特效
+    if (u_ratio.x > 0.999999) { // render only the aod effect
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else if (u_ratio.y > 0.999999) { // 只渲染lock特效
+    } else if (u_ratio.y > 0.999999) { // render only the lock effect
         contentColor = texture(u_lock_effect, v_texCoord0).rgb;
-    } else if (u_ratio.z > 0.999999) { // 只渲染launcher特效
+    } else if (u_ratio.z > 0.999999) { // render only the launcher effect
         contentColor = texture(u_launcher_effect, v_texCoord0).rgb;
-    } else if (u_ratio.x < 0.000001) { // lock-launcher融合
+    } else if (u_ratio.x < 0.000001) { // lock-launcher blend
         vec3 lockTex = texture(u_lock_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (lockTex * u_ratio.y + launcherTex * u_ratio.z) / (u_ratio.y + u_ratio.z);
-    } else if (u_ratio.y < 0.000001) { // aod-launcher融合
+    } else if (u_ratio.y < 0.000001) { // aod-launcher blend
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else if (u_ratio.z < 0.000001) { // aod-lock融合
+    } else if (u_ratio.z < 0.000001) { // aod-lock blend
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else { // aod-lock-launcher融合
+    } else { // aod-lock-launcher blend
         if (u_support_lock_launcher_blend) {
             vec4 aodTex = texture(u_aod_effect, v_texCoord0);
             vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
             contentColor = (aodTex.rgb * (u_ratio.x + u_ratio.y) + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.y + u_ratio.z);
             contentColor = mix(contentColor, vec3(0.0), aodTex.a);
         } else {
-            contentColor = texture(u_aod_effect, v_texCoord0).rgb; // 解决重影问题(#1298205)
+            contentColor = texture(u_aod_effect, v_texCoord0).rgb; // fixes ghosting(#1298205)
         }
     }
-    //增加暗黑模式处理
+    //dark mode handling
     o_fragColor = applyDarkIfNeed(vec4(contentColor, 1.0), u_dark_strength);
 }"####),
 "shader/photo/blend/chromakey/chromakey_blend_vertex.glsl" => Some(r####"#version 300 es
@@ -1726,9 +1726,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -1749,11 +1749,11 @@ vec3 blendOverlay(vec3 base, vec3 blend, float opacity) {
     return (blendOverlay(base, blend) * opacity + base * (1.0 - opacity));
 }
 
-uniform sampler2D u_aod_effect; // aod特效纹理
-uniform sampler2D u_lock_effect; // lock特效纹理
-uniform sampler2D u_launcher_effect; // launcher特效纹理
-uniform vec3 u_ratio; // aod、lock、launcher三界比率系数
-uniform float u_dark_strength; // 深色强度
+uniform sampler2D u_aod_effect; // aod effect texture
+uniform sampler2D u_lock_effect; // lock effect texture
+uniform sampler2D u_launcher_effect; // launcher effect texture
+uniform vec3 u_ratio; // ratio of the three scenes: aod, lock, launcher
+uniform float u_dark_strength; // dark strength
 
 in vec2 v_texCoord0;
 
@@ -1761,31 +1761,31 @@ out vec4 o_fragColor;
 
 void main() {
     vec3 contentColor;
-    if (u_ratio.x > 0.999999) { // 只渲染aod特效
+    if (u_ratio.x > 0.999999) { // render only the aod effect
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else if (u_ratio.y > 0.999999) { // 只渲染lock特效
+    } else if (u_ratio.y > 0.999999) { // render only the lock effect
         contentColor = texture(u_lock_effect, v_texCoord0).rgb;
-    } else if (u_ratio.z > 0.999999) { // 只渲染launcher特效
+    } else if (u_ratio.z > 0.999999) { // render only the launcher effect
         contentColor = texture(u_launcher_effect, v_texCoord0).rgb;
-    } else if (u_ratio.x < 0.000001) { // lock-launcher融合
+    } else if (u_ratio.x < 0.000001) { // lock-launcher blend
         vec3 lockTex = texture(u_lock_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (lockTex * u_ratio.y + launcherTex * u_ratio.z) / (u_ratio.y + u_ratio.z);
-    } else if (u_ratio.y < 0.000001) { // aod-launcher融合
+    } else if (u_ratio.y < 0.000001) { // aod-launcher blend
         vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (aodTex * u_ratio.x + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.z);
-    } else if (u_ratio.z < 0.000001) { // aod-lock融合
+    } else if (u_ratio.z < 0.000001) { // aod-lock blend
         vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
         vec3 lockTex = texture(u_lock_effect, v_texCoord0).rgb;
         contentColor = (aodTex * u_ratio.x + lockTex * u_ratio.y) / (u_ratio.x + u_ratio.y);
-    } else { // aod-lock-launcher融合
+    } else { // aod-lock-launcher blend
         vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
         vec3 lockTex = texture(u_lock_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (aodTex * u_ratio.x + lockTex * u_ratio.y + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.y + u_ratio.z);
     }
-    //增加暗黑模式处理
+    //dark mode handling
     o_fragColor = applyDarkIfNeed(vec4(contentColor, 1.0), u_dark_strength);
 }"####),
 "shader/photo/blend/common/common_blend_vertex.glsl" => Some(r####"#version 300 es
@@ -1812,20 +1812,20 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
 }
 
-uniform sampler2D u_aod_effect; // aod特效纹理
-uniform sampler2D u_lock_effect; // lock特效纹理
-uniform sampler2D u_launcher_effect; // launcher特效纹理
-uniform vec3 u_ratio; // aod、lock、launcher三界比率系数
-uniform float u_dark_strength; // 深色强度
-uniform bool u_support_lock_launcher_blend; // 是否支持lock和launcher融合, 解决融合造成的重影问题, 0: 不支持, 1: 支持
+uniform sampler2D u_aod_effect; // aod effect texture
+uniform sampler2D u_lock_effect; // lock effect texture
+uniform sampler2D u_launcher_effect; // launcher effect texture
+uniform vec3 u_ratio; // ratio of the three scenes: aod, lock, launcher
+uniform float u_dark_strength; // dark strength
+uniform bool u_support_lock_launcher_blend; // whether lock and launcher may blend; avoids ghosting caused by blending. 0: no, 1: yes
 
 in vec2 v_texCoord0;
 
@@ -1833,32 +1833,32 @@ out vec4 o_fragColor;
 
 void main() {
     vec3 contentColor;
-    if (u_ratio.x > 0.999999) { // 只渲染aod特效
+    if (u_ratio.x > 0.999999) { // render only the aod effect
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else if (u_ratio.y > 0.999999) { // 只渲染lock特效
+    } else if (u_ratio.y > 0.999999) { // render only the lock effect
         contentColor = texture(u_lock_effect, v_texCoord0).rgb;
-    } else if (u_ratio.z > 0.999999) { // 只渲染launcher特效
+    } else if (u_ratio.z > 0.999999) { // render only the launcher effect
         contentColor = texture(u_launcher_effect, v_texCoord0).rgb;
-    } else if (u_ratio.x < 0.000001) { // lock-launcher融合
+    } else if (u_ratio.x < 0.000001) { // lock-launcher blend
         vec3 lockTex = texture(u_lock_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (lockTex * u_ratio.y + launcherTex * u_ratio.z) / (u_ratio.y + u_ratio.z);
-    } else if (u_ratio.y < 0.000001) { // aod-launcher融合
+    } else if (u_ratio.y < 0.000001) { // aod-launcher blend
         vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (aodTex * u_ratio.x + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.z);
-    } else if (u_ratio.z < 0.000001) { // aod-lock融合
+    } else if (u_ratio.z < 0.000001) { // aod-lock blend
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else { // aod-lock-launcher融合
+    } else { // aod-lock-launcher blend
         if (u_support_lock_launcher_blend) {
             vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
             vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
             contentColor = (aodTex * (u_ratio.x + u_ratio.y) + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.y + u_ratio.z);
         } else {
-            contentColor = texture(u_aod_effect, v_texCoord0).rgb; // 解决重影问题(#1298205)
+            contentColor = texture(u_aod_effect, v_texCoord0).rgb; // fixes ghosting(#1298205)
         }
     }
-    //增加暗黑模式处理
+    //dark mode handling
     o_fragColor = applyDarkIfNeed(vec4(contentColor, 1.0), u_dark_strength);
 }"####),
 "shader/photo/blend/fullCommon/full_common_blend_vertex.glsl" => Some(r####"#version 300 es
@@ -1874,7 +1874,7 @@ void main() {
 }"####),
 "shader/photo/blend/holdHand/holdhand_frag.glsl" => Some(r####"#version 300 es
 
-// AlivePhoto引擎跟手片元着色器(#1293213)
+// AlivePhoto engine touch-following fragment shader(#1293213)
 
 precision highp float;
 
@@ -1887,18 +1887,18 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
 }
 
-uniform sampler2D u_TextureUnit0; // 桌面纹理
-uniform sampler2D u_TextureUnit1; // 锁屏纹理
-uniform float u_fraction; // 状态栏下拉比例
-uniform float u_dark_strength; // 深色强度
+uniform sampler2D u_TextureUnit0; // home screen texture
+uniform sampler2D u_TextureUnit1; // lock screen texture
+uniform float u_fraction; // status bar pull-down fraction
+uniform float u_dark_strength; // dark strength
 
 in vec2 v_texCoord0;
 out vec4 o_FragColor;
@@ -1911,12 +1911,12 @@ void main() {
         float factor = u_fraction * 1.333333;
         contentColor = mix(launcherTex, lockTex, factor);
     }
-    //增加暗黑模式处理
+    //dark mode handling
     o_FragColor = applyDarkIfNeed(vec4(contentColor, 1.0), u_dark_strength);
 }"####),
 "shader/photo/blend/holdHand/holdhand_vertex.glsl" => Some(r####"#version 300 es
 
-// AlivePhoto引擎跟手顶点着色器(#1293213)
+// AlivePhoto engine touch-following vertex shader(#1293213)
 
 in vec3 a_position;
 in vec2 a_texCoord0;
@@ -1943,9 +1943,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -1966,12 +1966,12 @@ vec3 blendOverlay(vec3 base, vec3 blend, float opacity) {
     return (blendOverlay(base, blend) * opacity + base * (1.0 - opacity));
 }
 
-uniform sampler2D u_aod_effect; // aod特效纹理
-uniform sampler2D u_lock_effect; // lock特效纹理
-uniform sampler2D u_launcher_effect; // launcher特效纹理
-uniform vec3 u_ratio; // aod、lock、launcher三界比率系数
-uniform float u_dark_strength; // 深色强度
-uniform bool u_support_lock_launcher_blend; // 是否支持lock和launcher融合, 解决融合造成的重影问题, 0: 不支持, 1: 支持
+uniform sampler2D u_aod_effect; // aod effect texture
+uniform sampler2D u_lock_effect; // lock effect texture
+uniform sampler2D u_launcher_effect; // launcher effect texture
+uniform vec3 u_ratio; // ratio of the three scenes: aod, lock, launcher
+uniform float u_dark_strength; // dark strength
+uniform bool u_support_lock_launcher_blend; // whether lock and launcher may blend; avoids ghosting caused by blending. 0: no, 1: yes
 uniform vec2 u_translation;
 uniform float u_lens_scale;
 uniform float u_aspect_ratio;
@@ -1999,34 +1999,34 @@ vec3 getLauncherColor() {
 
 void main() {
     vec3 contentColor;
-    if (u_ratio.x > 0.999999) { // 只渲染aod特效
+    if (u_ratio.x > 0.999999) { // render only the aod effect
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else if (u_ratio.y > 0.999999) { // 只渲染lock特效
+    } else if (u_ratio.y > 0.999999) { // render only the lock effect
         contentColor = texture(u_lock_effect, v_texCoord0).rgb;
-    } else if (u_ratio.z > 0.999999) { // 只渲染launcher特效
+    } else if (u_ratio.z > 0.999999) { // render only the launcher effect
         //contentColor = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = getLauncherColor();
-    } else if (u_ratio.x < 0.000001) { // lock-launcher融合
+    } else if (u_ratio.x < 0.000001) { // lock-launcher blend
         vec3 lockTex = texture(u_lock_effect, v_texCoord0).rgb;
         vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         contentColor = (lockTex * u_ratio.y + launcherTex * u_ratio.z) / (u_ratio.y + u_ratio.z);
-    } else if (u_ratio.y < 0.000001) { // aod-launcher融合
+    } else if (u_ratio.y < 0.000001) { // aod-launcher blend
         vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
         //vec3 launcherTex = texture(u_launcher_effect, v_texCoord0).rgb;
         vec3 launcherTex = getLauncherColor();
         contentColor = (aodTex * u_ratio.x + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.z);
-    } else if (u_ratio.z < 0.000001) { // aod-lock融合
+    } else if (u_ratio.z < 0.000001) { // aod-lock blend
         contentColor = texture(u_aod_effect, v_texCoord0).rgb;
-    } else { // aod-lock-launcher融合
+    } else { // aod-lock-launcher blend
         if (u_support_lock_launcher_blend) {
             vec3 aodTex = texture(u_aod_effect, v_texCoord0).rgb;
             vec3 launcherTex = getLauncherColor();
             contentColor = (aodTex * (u_ratio.x + u_ratio.y) + launcherTex * u_ratio.z) / (u_ratio.x + u_ratio.y + u_ratio.z);
         } else {
-            contentColor = texture(u_aod_effect, v_texCoord0).rgb; // 解决重影问题(#1298205)
+            contentColor = texture(u_aod_effect, v_texCoord0).rgb; // fixes ghosting(#1298205)
         }
     }
-    //增加暗黑模式处理
+    //dark mode handling
     o_fragColor = applyDarkIfNeed(vec4(contentColor, 1.0), u_dark_strength);
 }"####),
 "shader/photo/blend/lens/lens_blend_vertex.glsl" => Some(r####"#version 300 es
@@ -2044,14 +2044,14 @@ void main() {
 
 precision highp float;
 
-uniform sampler2D u_texture; // 模糊后的纹理
+uniform sampler2D u_texture; // blurred texture
 
 in vec2 v_texCoord0;
 
 out vec4 o_fragColor;
 
 void main() {
-    // 直接采样模糊后的纹理（已经是完整的 [0, 1] 范围）
+    // sample the blurred texture directly (it already covers the full [0, 1] range)
     o_fragColor = texture(u_texture, v_texCoord0);
 }
 
@@ -2240,8 +2240,8 @@ void main() {
 }"####),
 "shader/photo/launcher/common/common_vertex.glsl" => Some(r####"#version 300 es
 
-//通用顶点shader
-//flyme9.3 新增所有桌面效果使用
+//common vertex shader
+//added in flyme9.3, used by all home screen effects
 
 in vec3 a_position;
 
@@ -2253,7 +2253,7 @@ void main() {
 }"####),
 "shader/photo/launcher/ether/ether_frag.glsl" => Some(r####"#version 300 es
 
-//以太
+//ether
 
 precision highp float;
 
@@ -2267,21 +2267,21 @@ uniform vec3 u_BackgroundColor1;
 //color2
 uniform vec3 u_BackgroundColor2;
 
-//整体速度
+//overall speed
 float u_Speed = 0.15;
-//大小
+//size
 float u_Size = 1.0;
-//X方向
+//X direction
 float u_X = 0.5;
-//y方向
+//y direction
 float u_Y = 0.5;
-//锐化
+//sharpen
 float u_Sharpening = 0.8;
-//油腻度
+//oiliness
 float u_Greasiness = 4.5;
-//融合度
+//blend amount
 float u_FusionDegree = 1.0;
-//厚重感
+//heaviness
 float u_Massiness = 0.7;
 
 mat2 mat(float a) {
@@ -2481,7 +2481,7 @@ void main() {
 }"####),
 "shader/photo/launcher/gradientFlow/gradient_flow_frag.glsl" => Some(r####"#version 300 es
 
-//梯度流
+//gradient flow
 
 precision highp float;
 
@@ -2497,48 +2497,48 @@ uniform vec3 u_BackgroundColor2;
 //color3
 uniform vec3 u_BackgroundColor3;
 
-//速度
+//speed
 float u_Speed = 2.0;
-//亮度
+//brightness
 float u_Brightness = 1.0;
 
-//上下偏移
+//vertical offset
 float u_UpDownOffset = 0.40;
-//参数2
+//parameter 2
 float u_Parameter2 = 1.0;
-//频率
+//frequency
 float u_Frequency = 5.0;
-//振幅
+//amplitude
 float u_Amplitude = 30.0;
-//参数5
+//parameter 5
 float u_Parameter5 = 1.5;
-//参数6
+//parameter 6
 float u_Parameter6 = 0.5;
-//参数7
+//parameter 7
 float u_Parameter7 = -0.1;
-//参数8
+//parameter 8
 float u_Parameter8 = 0.5;
-//参数9
+//parameter 9
 float u_Parameter9 = -5.0;
-//参数10
+//parameter 10
 float u_Parameter10 = -1.1;
-//参数11
+//parameter 11
 float u_Parameter11 = 0.5;
-//参数12
+//parameter 12
 float u_Parameter12 = -5.0;
-//参数13
+//parameter 13
 float u_Parameter13 = 0.5;
-//参数14
+//parameter 14
 float u_Parameter14 = -0.3;
 
-//扭转系数1
+//twist factor 1
 float u_TorsionCoefficient1 = 590.0;
-//扭转系数2
+//twist factor 2
 float u_TorsionCoefficient2 = 145.0;
 
-//噪音
+//noise
 float u_NoiseV = 2.0;
-//噪音偏移
+//noise offset
 float u_NoiseOffset = -1.0;
 
 mat2 Rot(float a)
@@ -2608,7 +2608,7 @@ void main() {
 "####),
 "shader/photo/launcher/melt/melt_frag.glsl" => Some(r####"#version 300 es
 
-//熔化
+//melt
 
 precision highp float;
 
@@ -2624,21 +2624,21 @@ uniform vec3 u_BackgroundColor1;
 uniform vec3 u_BackgroundColor2;
 //color3
 uniform vec3 u_BackgroundColor3;
-//融化参数1
+//melt parameter 1
 int u_Zoom = 20;
-//速度
+//speed
 float u_Speed = 20.0;
-//亮度
+//brightness
 float u_Brightness = 0.9;
-//融合参数2
+//blend parameter 2
 float u_FusionImpact = 2.0;
-//密度
+//density
 float u_Density = 3.0;
-//分布程度
+//distribution
 float u_DistributionDegree = 1.0;
-//油腻程度1
+//oiliness 1
 float u_GreasyDegree1 = 0.5;
-//油腻程度2
+//oiliness 2
 float u_GreasyDegree2 = 0.5;
 
 float fScale = 1.25;
@@ -2665,7 +2665,7 @@ void main()
         p=newp;
     }
 
-    //颜色偏移
+    //color offset
     //vec3 colUV = vec3(sin(0.5 * p.x), u_DistributionDegree * sin(u_Density * p.y), cos(0.0 * (p.x + p.y)));
     vec3 colUV=vec3(0.5*sin(3.0*p.x)+0.5,u_DistributionDegree*sin(u_Density*p.y) + 3.5,sin(p.x+p.y));
     //    vec3 col = mix(
@@ -2686,25 +2686,25 @@ void main()
 precision highp float;
 
 uniform sampler2D u_texture;
-uniform vec4 u_display_uv_rect; // (left, top, right, bottom) 显示区域的 UV 坐标
+uniform vec4 u_display_uv_rect; // (left, top, right, bottom) UV coordinates of the display area
 
 in vec2 v_texCoord0;
 
 out vec4 o_fragColor;
 
 void main() {
-    // 将 UV 坐标映射到显示区域
+    // map the UV coordinates to the display area
     float u_min = u_display_uv_rect.x;
     float v_min = u_display_uv_rect.y;
     float u_max = u_display_uv_rect.z;
     float v_max = u_display_uv_rect.w;
     
-    // 重新映射 UV
+    // remap UV
     vec2 uv;
     uv.x = u_min + (u_max - u_min) * v_texCoord0.x;
     uv.y = v_min + (v_max - v_min) * v_texCoord0.y;
     
-    // 使用调整后的 UV 采样纹理
+    // sample the texture with the adjusted UV
     o_fragColor = texture(u_texture, uv);
 }
 
@@ -2726,22 +2726,22 @@ void main() {
 
 precision highp float;
 
-uniform sampler2D u_lockTex; // 锁屏纹理
-uniform vec2 u_offsetStrength; // 纹理偏移强度(水平和竖直两个方向)
-uniform float u_lineFrequency; // 单条曲线频率
-uniform float u_lineAmplitude; // 单条曲线振幅
-uniform float u_lineWidth; // 单条曲线宽度
-uniform float u_lineOffset; // 曲线偏移(两条曲线的左边间隔)
-uniform float u_maskThreshold; // 遮罩阈值
-uniform vec4 u_display_uv_rect; // 显示区域 UV 坐标 (left, top, right, bottom)
+uniform sampler2D u_lockTex; // lock screen texture
+uniform vec2 u_offsetStrength; // texture offset strength (horizontal and vertical)
+uniform float u_lineFrequency; // frequency of one curve
+uniform float u_lineAmplitude; // amplitude of one curve
+uniform float u_lineWidth; // width of one curve
+uniform float u_lineOffset; // curve offset (left spacing between two curves)
+uniform float u_maskThreshold; // mask threshold
+uniform vec4 u_display_uv_rect; // display area UV coordinates (left, top, right, bottom)
 
-in vec2 v_lockUV; // 锁屏纹理的uv坐标
-in vec2 v_lineUV; // 曲线纹理的uv坐标
-in vec2 v_maskUV; // 遮罩纹理的uv坐标
+in vec2 v_lockUV; // UV coordinates of the lock screen texture
+in vec2 v_lineUV; // UV coordinates of the curve texture
+in vec2 v_maskUV; // UV coordinates of the mask texture
 
 out vec4 o_FragColor;
 
-// 将 UV 映射到显示区域
+// map UV to the display area
 vec2 mapUVToDisplayRect(vec2 uv) {
     vec2 mappedUV;
     mappedUV.x = u_display_uv_rect.x + uv.x * (u_display_uv_rect.z - u_display_uv_rect.x);
@@ -2749,19 +2749,19 @@ vec2 mapUVToDisplayRect(vec2 uv) {
     return mappedUV;
 }
 
-float lineFun(float x) { // 灰度图曲线函数
+float lineFun(float x) { // gray curve function
     return u_lineAmplitude * sin(x * u_lineFrequency) + u_lineAmplitude;
 }
 
-float maskFun(float x) { // 遮罩图曲线函数
+float maskFun(float x) { // mask curve function
     return u_lineAmplitude * sin(x * u_lineFrequency);
 }
 
-float interpolation(float x) { // 灰度插值
+float interpolation(float x) { // gray interpolation
     return pow(x, 3.0);
 }
 
-float getGray() { // 获取uv坐标对应的灰度
+float getGray() { // get the gray value for the UV coordinate
     float x = v_lineUV.x - (0.5 - u_lineAmplitude - u_lineWidth * 0.5);
     float f = lineFun(v_lineUV.y);
     float m = mod(x, u_lineOffset);
@@ -2778,7 +2778,7 @@ float getGray() { // 获取uv坐标对应的灰度
     return interpolation(diff / u_lineWidth);
 }
 
-float getG(float gray, float maskOffset) { // 获取灰度的变异参数
+float getG(float gray, float maskOffset) { // get the gray variation parameter
     float gap = 0.01;
     if (maskOffset > gap) {
         return abs(gray - 0.5) * 2.0;
@@ -2786,21 +2786,21 @@ float getG(float gray, float maskOffset) { // 获取灰度的变异参数
     return abs(maskOffset - gap * 0.5);
 }
 
-vec2 getOffset(float gray, float maskOffset) { // 获取uv坐标对应的水平和竖直方向的偏移
+vec2 getOffset(float gray, float maskOffset) { // get the horizontal and vertical offset for the UV coordinate
     float g = getG(gray, maskOffset);
     float offsetX = 1.0 - pow(g, 0.5);
     offsetX = (offsetX - 0.5) * 2.0;
     return vec2(offsetX, -offsetX);
 }
 
-vec2 getLockUV(vec2 offset) { // 获取锁屏纹理坐标
+vec2 getLockUV(vec2 offset) { // get the lock screen texture coordinates
     vec2 uv = v_lockUV + offset * u_offsetStrength;
     uv.x = clamp(uv.x, 0.0, 1.0);
     uv.y = clamp(uv.y, 0.0, 1.0);
     return mapUVToDisplayRect(uv);
 }
 
-float getMask() { // 获取uv坐标对应的灰度图
+float getMask() { // get the gray map for the UV coordinate
     float f = maskFun(v_maskUV.y);
     float x = v_maskUV.x - 0.5;
     float dist = abs(x - f);
@@ -2835,11 +2835,11 @@ void main() {
 in vec3 a_position;
 in vec2 a_texCoord0;
 
-uniform float u_tiling; // 锁屏纹理的缩放
+uniform float u_tiling; // scale of the lock screen texture
 
-out vec2 v_lockUV; // 锁屏纹理的uv坐标
-out vec2 v_lineUV; // 曲线纹理的uv坐标
-out vec2 v_maskUV; // 遮罩纹理的uv坐标
+out vec2 v_lockUV; // UV coordinates of the lock screen texture
+out vec2 v_lineUV; // UV coordinates of the curve texture
+out vec2 v_maskUV; // UV coordinates of the mask texture
 
 void main() {
     gl_Position = vec4(a_position, 1.0);
@@ -2851,15 +2851,15 @@ void main() {
 
 precision highp float;
 
-uniform sampler2D u_texture; // 纹理
-uniform vec3 u_color; // 背景颜色
-uniform vec4 u_display_uv_rect; // 显示区域 UV 坐标 (left, top, right, bottom)
+uniform sampler2D u_texture; // texture
+uniform vec3 u_color; // background color
+uniform vec4 u_display_uv_rect; // display area UV coordinates (left, top, right, bottom)
 
-in vec2 v_texCood; // 纹理的uv坐标
+in vec2 v_texCood; // UV coordinates of the texture
 
 out vec4 o_FragColor;
 
-// 将 UV 映射到显示区域
+// map UV to the display area
 vec2 mapUVToDisplayRect(vec2 uv) {
     vec2 mappedUV;
     mappedUV.x = u_display_uv_rect.x + uv.x * (u_display_uv_rect.z - u_display_uv_rect.x);
@@ -2869,7 +2869,7 @@ vec2 mapUVToDisplayRect(vec2 uv) {
 
 void main() {
     vec2 uv = mapUVToDisplayRect(v_texCood);
-    // 当 top 为负值时，如果 UV.y < 0，直接使用背景色，防止 mask 图向上延伸
+    // when top is negative and UV.y < 0, use the background color so the mask does not extend upward
     if (uv.y < 0.0) {
         o_FragColor = vec4(u_color, 1.0);
         return;
@@ -2883,7 +2883,7 @@ void main() {
 in vec3 a_position;
 in vec2 a_texCoord0;
 
-out vec2 v_texCood; // 纹理的uv坐标
+out vec2 v_texCood; // UV coordinates of the texture
 
 void main() {
     gl_Position = vec4(a_position, 1.0);
@@ -2893,21 +2893,21 @@ void main() {
 
 precision highp float;
 
-uniform sampler2D u_lockTex; // 锁屏纹理
-uniform sampler2D u_grayTex; // 灰度纹理
-uniform sampler2D u_maskTex; // 遮罩纹理
-uniform float u_minGray; // 最小灰度
-uniform float u_maskThreshold; // 遮罩阈值
-uniform vec2 u_dudv; // 灰度纹理的du、dv
-uniform vec4 u_display_uv_rect; // 显示区域 UV 坐标 (left, top, right, bottom)
+uniform sampler2D u_lockTex; // lock screen texture
+uniform sampler2D u_grayTex; // gray texture
+uniform sampler2D u_maskTex; // mask texture
+uniform float u_minGray; // minimum gray
+uniform float u_maskThreshold; // mask threshold
+uniform vec2 u_dudv; // du and dv of the gray texture
+uniform vec4 u_display_uv_rect; // display area UV coordinates (left, top, right, bottom)
 
-in vec2 v_lockUV; // 锁屏纹理的uv坐标
-in vec2 v_grayUV; // 灰度纹理的uv坐标
-in vec2 v_maskUV; // 遮罩纹理的uv坐标
+in vec2 v_lockUV; // UV coordinates of the lock screen texture
+in vec2 v_grayUV; // UV coordinates of the gray texture
+in vec2 v_maskUV; // UV coordinates of the mask texture
 
 out vec4 o_FragColor;
 
-// 将 UV 映射到显示区域
+// map UV to the display area
 vec2 mapUVToDisplayRect(vec2 uv) {
     vec2 mappedUV;
     mappedUV.x = u_display_uv_rect.x + uv.x * (u_display_uv_rect.z - u_display_uv_rect.x);
@@ -2934,7 +2934,7 @@ vec2 getOffset() {
     return delta;
 }
 
-vec2 getLockUV(vec2 offset) { // 获取锁屏纹理坐标
+vec2 getLockUV(vec2 offset) { // get the lock screen texture coordinates
     vec2 uv = v_lockUV + offset * 0.1;
     uv.x = clamp(uv.x, 0.0, 1.0);
     uv.y = clamp(uv.y, 0.0, 1.0);
@@ -2970,11 +2970,11 @@ void main() {
 in vec3 a_position;
 in vec2 a_texCoord0;
 
-uniform vec2 u_maskOffset; // 遮罩偏移
+uniform vec2 u_maskOffset; // mask offset
 
-out vec2 v_lockUV; // 锁屏纹理的uv坐标
-out vec2 v_grayUV; // 灰度纹理的uv坐标
-out vec2 v_maskUV; // 遮罩纹理的uv坐标
+out vec2 v_lockUV; // UV coordinates of the lock screen texture
+out vec2 v_grayUV; // UV coordinates of the gray texture
+out vec2 v_maskUV; // UV coordinates of the mask texture
 
 void main() {
     gl_Position = vec4(a_position, 1.0);
@@ -2987,25 +2987,25 @@ void main() {
 precision highp float;
 
 uniform sampler2D u_texture;
-uniform vec4 u_display_uv_rect; // (left, top, right, bottom) 显示区域的 UV 坐标
+uniform vec4 u_display_uv_rect; // (left, top, right, bottom) UV coordinates of the display area
 
 in vec2 v_texCoord0;
 
 out vec4 o_fragColor;
 
 void main() {
-    // 将 UV 坐标映射到显示区域
+    // map the UV coordinates to the display area
     float u_min = u_display_uv_rect.x;
     float v_min = u_display_uv_rect.y;
     float u_max = u_display_uv_rect.z;
     float v_max = u_display_uv_rect.w;
     
-    // 重新映射 UV
+    // remap UV
     vec2 uv;
     uv.x = u_min + (u_max - u_min) * v_texCoord0.x;
     uv.y = v_min + (v_max - v_min) * v_texCoord0.y;
     
-    // 使用调整后的 UV 采样纹理
+    // sample the texture with the adjusted UV
     o_fragColor = texture(u_texture, uv);
 }
 
@@ -3027,20 +3027,20 @@ void main() {
 
 precision highp float;
 
-uniform sampler2D u_lockTex; // 锁屏纹理
-uniform vec2 u_offsetStrength; // 纹理偏移强度(水平和竖直两个方向)
-uniform float u_lineWidth; // 单条曲线宽度
-uniform float u_lineOffset; // 曲线偏移(两条曲线的左边间隔)
-uniform float u_maskThreshold; // 遮罩阈值
-uniform vec4 u_display_uv_rect; // 显示区域 UV 坐标 (left, top, right, bottom)
+uniform sampler2D u_lockTex; // lock screen texture
+uniform vec2 u_offsetStrength; // texture offset strength (horizontal and vertical)
+uniform float u_lineWidth; // width of one curve
+uniform float u_lineOffset; // curve offset (left spacing between two curves)
+uniform float u_maskThreshold; // mask threshold
+uniform vec4 u_display_uv_rect; // display area UV coordinates (left, top, right, bottom)
 
-in vec2 v_lockUV; // 锁屏纹理的uv坐标
-in vec2 v_lineUV; // 曲线纹理的uv坐标
-in vec2 v_maskUV; // 遮罩纹理的uv坐标
+in vec2 v_lockUV; // UV coordinates of the lock screen texture
+in vec2 v_lineUV; // UV coordinates of the curve texture
+in vec2 v_maskUV; // UV coordinates of the mask texture
 
 out vec4 o_FragColor;
 
-// 将 UV 映射到显示区域
+// map UV to the display area
 vec2 mapUVToDisplayRect(vec2 uv) {
     vec2 mappedUV;
     mappedUV.x = u_display_uv_rect.x + uv.x * (u_display_uv_rect.z - u_display_uv_rect.x);
@@ -3048,11 +3048,11 @@ vec2 mapUVToDisplayRect(vec2 uv) {
     return mappedUV;
 }
 
-float interpolation(float x) { // 灰度插值
+float interpolation(float x) { // gray interpolation
     return pow(x, 3.0);
 }
 
-float getGray() { // 获取uv坐标对应的灰度
+float getGray() { // get the gray value for the UV coordinate
     float x = v_lineUV.x - (0.5 - u_lineWidth * 0.5);
     float diff = mod(x, u_lineOffset);
     for (int i = 0; i < 10; i++) {
@@ -3067,7 +3067,7 @@ float getGray() { // 获取uv坐标对应的灰度
     return interpolation(diff / u_lineWidth);
 }
 
-float getG(float gray, float maskOffset) { // 获取灰度的变异参数
+float getG(float gray, float maskOffset) { // get the gray variation parameter
     float gap = 0.01;
     if (maskOffset > gap) {
         float a = 0.7;
@@ -3083,21 +3083,21 @@ float getG(float gray, float maskOffset) { // 获取灰度的变异参数
     return abs(maskOffset - gap * 0.5);
 }
 
-vec2 getOffset(float gray, float maskOffset) { // 获取uv坐标对应的水平和竖直方向的偏移
+vec2 getOffset(float gray, float maskOffset) { // get the horizontal and vertical offset for the UV coordinate
     float g = getG(gray, maskOffset);
     float offsetX = 1.0 - pow(g, 0.5);
     offsetX = (offsetX - 0.5) * 2.0;
     return vec2(offsetX, 0.0);
 }
 
-vec2 getLockUV(vec2 offset) { // 获取锁屏纹理坐标
+vec2 getLockUV(vec2 offset) { // get the lock screen texture coordinates
     vec2 uv = v_lockUV + offset * u_offsetStrength;
     uv.x = clamp(uv.x, 0.0, 1.0);
     uv.y = clamp(uv.y, 0.0, 1.0);
     return mapUVToDisplayRect(uv);
 }
 
-float getMask() { // 获取uv坐标对应的灰度图
+float getMask() { // get the gray map for the UV coordinate
     float dist = abs(v_maskUV.x - 0.5);
     float mask = clamp(1.0 - dist * 2.0, 0.0, 1.0);
     return mask;
@@ -3129,11 +3129,11 @@ void main() {
 in vec3 a_position;
 in vec2 a_texCoord0;
 
-uniform float u_tiling; // 锁屏纹理的缩放
+uniform float u_tiling; // scale of the lock screen texture
 
-out vec2 v_lockUV; // 锁屏纹理的uv坐标
-out vec2 v_lineUV; // 曲线纹理的uv坐标
-out vec2 v_maskUV; // 遮罩纹理的uv坐标
+out vec2 v_lockUV; // UV coordinates of the lock screen texture
+out vec2 v_lineUV; // UV coordinates of the curve texture
+out vec2 v_maskUV; // UV coordinates of the mask texture
 
 void main() {
     gl_Position = vec4(a_position, 1.0);
@@ -3168,8 +3168,8 @@ void main() {
 }"####),
 "shader/utils/dark_utils.glsl" => Some(r####"precision highp float;
 
-#define DARK_BRIGHTNESS -0.3f // 亮度最大变化量
-#define DARK_CONTRAST 0.15f // 对比度最大变化量
+#define DARK_BRIGHTNESS -0.3f // maximum brightness change
+#define DARK_CONTRAST 0.15f // maximum contrast change
 
 const vec3 luminanceWeighting = vec3(0.2125, 0.7154, 0.0721);
 
@@ -3177,9 +3177,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -3188,8 +3188,8 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
 
 precision highp float;
 
-#define DARK_BRIGHTNESS -0.3f // 亮度最大变化量
-#define DARK_CONTRAST 0.15f // 对比度最大变化量
+#define DARK_BRIGHTNESS -0.3f // maximum brightness change
+#define DARK_CONTRAST 0.15f // maximum contrast change
 
 const vec3 luminanceWeighting = vec3(0.2125, 0.7154, 0.0721);
 
@@ -3197,9 +3197,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -3207,22 +3207,22 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
 
 precision highp float;
 
-const int LINE_NUM = 4; // 曲线条数
-const int COLOR_NUM = 6; // 颜色个数
+const int LINE_NUM = 4; // number of curves
+const int COLOR_NUM = 6; // number of colors
 
 in vec2 v_originTexCoord;
 in vec2 v_texCoord;
 
-uniform vec3 u_colorCenter; // 三个颜色的中心位置
-uniform vec3 u_colors[COLOR_NUM]; // 6个渐变色
+uniform vec3 u_colorCenter; // center positions of the three colors
+uniform vec3 u_colors[COLOR_NUM]; // 6 gradient colors
 
-uniform vec4 u_bessel[LINE_NUM]; // 贝塞尔曲线的参数(1、4控制起点和终点位置, 2、3控制起点和终点斜率)
-uniform float u_width[LINE_NUM]; // 曲线宽度
-uniform float u_darkStrength; // 深色模式强度
+uniform vec4 u_bessel[LINE_NUM]; // Bezier curve parameters (1 and 4 set the start and end position, 2 and 3 set the start and end slope)
+uniform float u_width[LINE_NUM]; // curve width
+uniform float u_darkStrength; // dark mode strength
 
 out vec4 o_fragColor;
 
-float fun(float t, vec4 bessel) { // 贝塞尔函数方程
+float fun(float t, vec4 bessel) { // Bezier function
     float t2 = t * t;
     float t3 = t2 * t;
     float at = 1.0 - t;
@@ -3231,7 +3231,7 @@ float fun(float t, vec4 bessel) { // 贝塞尔函数方程
     return at3 * bessel.x + 3.0 * t * at2 * bessel.y + 3.0 * t2 * at * bessel.z + t3 * bessel.w;
 }
 
-vec3 getFactor(int i, float u) { // 计算三个颜色对应的权重因子, i: 曲线编号, u: 纹理坐标的u分量
+vec3 getFactor(int i, float u) { // compute the weights of the three colors. i: curve index, u: the u part of the texture coordinate
     float step = 1.0 / float(LINE_NUM);
     float start = float(i) * step;
     float x = 0.0;
@@ -3273,7 +3273,7 @@ vec3 getFactor(int i, float u) { // 计算三个颜色对应的权重因子, i: 
     return factor;
 }
 
-vec3 dithering(vec3 color) { // 解决色阶问题
+vec3 dithering(vec3 color) { // fixes color banding
     float noise = (fract(sin(dot(v_originTexCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
     return color + noise;
 }
@@ -3327,19 +3327,19 @@ vec3 getBackColor(vec2 uv) {
 }
 
 void main() {
-    float f[LINE_NUM]; // 贝塞尔函数值
-    int flag[LINE_NUM]; // 是否初始化标记
+    float f[LINE_NUM]; // Bezier function values
+    int flag[LINE_NUM]; // initialized flags
     for (int i = 0; i < LINE_NUM; i++) {
         flag[i] = 0;
     }
 
-    // 水平镜像翻转uv
+    // mirror the UV horizontally
     vec2 uv = v_texCoord;
     //uv.x = mod(uv.x + 10.0, 2.0);
     //uv.x = 1.0 - abs(uv.x - 1.0);
     uv.y = mod(uv.y + 10.0, 1.0);
 
-    // 解决顶部曲线向上越界渲染异常问题(顶部曲线本应该最后渲染, 但越界后, 变成底部了, 所以应该最先渲染)
+    // fixes the top curve crossing the upper edge (it should render last, but after crossing it becomes the bottom one, so it must render first)
     for (int i = 1; i >= 0; i--) {
         f[i] = fun(uv.x, u_bessel[i]);
         flag[i] = 1;
@@ -3370,7 +3370,7 @@ void main() {
         }
     }
 
-    // 解决底部曲线向下越界渲染异常问题(底部曲线本应该最先渲染, 但越界后, 变成顶部了, 所以应该最后渲染)
+    // fixes the bottom curve crossing the lower edge (it should render first, but after crossing it becomes the top one, so it must render last)
     for (int i = LINE_NUM - 1; i >= LINE_NUM - 2; i--) {
         if (flag[i] == 0) {
             f[i] = fun(uv.x, u_bessel[i]);
@@ -3395,9 +3395,9 @@ void main() {
 in vec3 a_position;
 in vec2 a_texCoord0;
 
-uniform float u_scaleX; // 水平缩放
-uniform float u_scale; // 缩放
-uniform vec2 u_translate; // 平移
+uniform float u_scaleX; // horizontal scale
+uniform float u_scale; // scale
+uniform vec2 u_translate; // translation
 
 out vec2 v_originTexCoord;
 out vec2 v_texCoord;
@@ -3422,8 +3422,8 @@ void main() {
 
 precision highp float;
 
-#define DARK_BRIGHTNESS -0.3f // 亮度最大变化量
-#define DARK_CONTRAST 0.15f // 对比度最大变化量
+#define DARK_BRIGHTNESS -0.3f // maximum brightness change
+#define DARK_CONTRAST 0.15f // maximum contrast change
 
 const vec3 luminanceWeighting = vec3(0.2125, 0.7154, 0.0721);
 
@@ -3431,9 +3431,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;
@@ -3441,22 +3441,22 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
 
 precision highp float;
 
-const int LINE_NUM = 5; // 曲线条数
-const int COLOR_NUM = 3; // 颜色个数
+const int LINE_NUM = 5; // number of curves
+const int COLOR_NUM = 3; // number of colors
 
 in vec2 v_originTexCoord;
 in vec2 v_texCoord;
 
-uniform vec3 u_colorCenter; // 三个颜色的中心位置
-uniform vec3 u_colors[COLOR_NUM]; // 6个渐变色
+uniform vec3 u_colorCenter; // center positions of the three colors
+uniform vec3 u_colors[COLOR_NUM]; // 6 gradient colors
 
-uniform vec4 u_bessel[LINE_NUM]; // 贝塞尔曲线的参数(1、4控制起点和终点位置, 2、3控制起点和终点斜率)
-uniform float u_width[LINE_NUM]; // 曲线宽度
-uniform float u_darkStrength; // 深色模式强度
+uniform vec4 u_bessel[LINE_NUM]; // Bezier curve parameters (1 and 4 set the start and end position, 2 and 3 set the start and end slope)
+uniform float u_width[LINE_NUM]; // curve width
+uniform float u_darkStrength; // dark mode strength
 
 out vec4 o_fragColor;
 
-float fun(float t, vec4 bessel) { // 贝塞尔函数方程
+float fun(float t, vec4 bessel) { // Bezier function
     float t2 = t * t;
     float t3 = t2 * t;
     float at = 1.0 - t;
@@ -3465,7 +3465,7 @@ float fun(float t, vec4 bessel) { // 贝塞尔函数方程
     return at3 * bessel.x + 3.0 * t * at2 * bessel.y + 3.0 * t2 * at * bessel.z + t3 * bessel.w;
 }
 
-vec3 getFactor(int i, float u) { // 计算三个颜色对应的权重因子, i: 曲线编号, u: 纹理坐标的u分量
+vec3 getFactor(int i, float u) { // compute the weights of the three colors. i: curve index, u: the u part of the texture coordinate
     float step = 1.0 / float(LINE_NUM);
     float start = float(i) * step;
     float x = 0.0;
@@ -3507,7 +3507,7 @@ vec3 getFactor(int i, float u) { // 计算三个颜色对应的权重因子, i: 
     return factor;
 }
 
-vec3 dithering(vec3 color) { // 解决色阶问题
+vec3 dithering(vec3 color) { // fixes color banding
     float noise = (fract(sin(dot(v_originTexCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
     return color + noise;
 }
@@ -3551,19 +3551,19 @@ vec3 getBackColor(vec2 uv) {
 }
 
 void main() {
-    float f[LINE_NUM]; // 贝塞尔函数值
-    int flag[LINE_NUM]; // 是否初始化标记
+    float f[LINE_NUM]; // Bezier function values
+    int flag[LINE_NUM]; // initialized flags
     for (int i = 0; i < LINE_NUM; i++) {
         flag[i] = 0;
     }
 
-    // 水平镜像翻转uv
+    // mirror the UV horizontally
     vec2 uv = v_texCoord;
     //uv.x = mod(uv.x + 10.0, 2.0);
     //uv.x = 1.0 - abs(uv.x - 1.0);
     uv.y = mod(uv.y + 10.0, 1.0);
 
-    // 解决顶部曲线向上越界渲染异常问题(顶部曲线本应该最后渲染, 但越界后, 变成底部了, 所以应该最先渲染)
+    // fixes the top curve crossing the upper edge (it should render last, but after crossing it becomes the bottom one, so it must render first)
     for (int i = 1; i >= 0; i--) {
         f[i] = fun(uv.x, u_bessel[i]);
         flag[i] = 1;
@@ -3594,7 +3594,7 @@ void main() {
         }
     }
 
-    // 解决底部曲线向下越界渲染异常问题(底部曲线本应该最先渲染, 但越界后, 变成顶部了, 所以应该最后渲染)
+    // fixes the bottom curve crossing the lower edge (it should render first, but after crossing it becomes the top one, so it must render last)
     for (int i = LINE_NUM - 1; i >= LINE_NUM - 2; i--) {
         if (flag[i] == 0) {
             f[i] = fun(uv.x, u_bessel[i]);
@@ -3619,9 +3619,9 @@ void main() {
 in vec3 a_position;
 in vec2 a_texCoord0;
 
-uniform float u_scaleX; // 水平缩放
-uniform float u_scale; // 缩放
-uniform vec2 u_translate; // 平移
+uniform float u_scaleX; // horizontal scale
+uniform float u_scale; // scale
+uniform vec2 u_translate; // translation
 
 out vec2 v_originTexCoord;
 out vec2 v_texCoord;
@@ -3656,9 +3656,9 @@ vec4 applyDarkIfNeed(vec4 color, float darkStrength) {
     if (darkStrength <= 0.01) {
         return color;
     }
-    // 亮度调节
+    // brightness adjustment
     color.rgb = color.rgb * (1.0 + DARK_BRIGHTNESS * darkStrength);
-    // 对比度调节
+    // contrast adjustment
     color.rgb = (color.rgb - vec3(0.5)) * (1.0 + DARK_CONTRAST * darkStrength) + vec3(0.5);
 
     return color;

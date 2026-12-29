@@ -1,15 +1,15 @@
-uniform shader uContext; // 控件内容
-uniform shader uBackground; // 底层控件背景
-uniform int uType; // 2：分层模糊 1: 文字模糊 0: 透彩色
-uniform int isDisplayP3; // 0：srgb 1：P3
-uniform float uSaturation;  //饱和度
+uniform shader uContext; // widget content
+uniform shader uBackground; // background behind the widget
+uniform int uType; // 2: layered blur, 1: text blur, 0: vibrancy color
+uniform int isDisplayP3; // 0: srgb, 1: P3
+uniform float uSaturation;  //saturation
 uniform float uMask_1[3];
 uniform float uMask_2[3];
 uniform float uOpacity[3];
-uniform int uFusion[3];//融合方式：(0 正常, 1 加亮, 2 压暗, 3 颜色加深, 4 明度, 5 强光, 6 叠加, 7 颜色减淡, 8 柔光, 9 正片叠底, 10 线性减淡/提亮, 11 线性加深/加暗)
+uniform int uFusion[3];// blend mode: (0 normal, 1 lighten, 2 darken, 3 color burn, 4 luminosity, 5 hard light, 6 overlay, 7 color dodge, 8 soft light, 9 multiply, 10 linear dodge/brighten, 11 linear burn/darken)
 uniform float uDimmingRatio;
-uniform colorFilter uLightingFilter; // 提亮滤镜
-uniform colorFilter uDimmingFilter;  // 压暗滤镜
+uniform colorFilter uLightingFilter; // brighten filter
+uniform colorFilter uDimmingFilter;  // darken filter
 
 half3 saturation(half4 O) {
     if (uSaturation == 0.0) return O.rgb;
@@ -148,15 +148,15 @@ half4 vibrancyEffect(float2 fragcoord, int level) {
     half4 result;
     half4 vibrancyColor;
     half3 vibrancy, mask1, mask2;
-    //提亮
+    //brighten
     if(uDimmingRatio > 1.0){
         blurImg.rgb = toLinearSrgb(blurImg.rgb);
         blurImg.rgb = blurImg.rgb * uDimmingRatio;
         blurImg.rgb = fromLinearSrgb(blurImg.rgb);
     }
 
-    mask1 = half3(uMask_1[0], uMask_1[1], uMask_1[2]);//前景1+前景2
-    mask2 = half3(uMask_2[0], uMask_2[1], uMask_2[2]);//背景
+    mask1 = half3(uMask_1[0], uMask_1[1], uMask_1[2]);//foreground 1 + foreground 2
+    mask2 = half3(uMask_2[0], uMask_2[1], uMask_2[2]);//background
 
     if (contentColor.r + contentColor.g + contentColor.b + contentColor.a > 0.) {
         vibrancyColor = blurImg;
@@ -173,7 +173,7 @@ half4 vibrancyEffect(float2 fragcoord, int level) {
     result = vibrancyColor;
     return saturate(result);
 }
-//锁屏时间透彩色
+//lock screen clock vibrancy
 half4 blurEffect(float2 uv) {
     half4 result;
     half4 contentColor = uContext.eval(uv);
@@ -181,7 +181,7 @@ half4 blurEffect(float2 uv) {
     half4 vibrancyColor;
     half3 mask1, vibrancy;
     mask1 = half3(uMask_1[0], uMask_1[1], uMask_1[2]);
-    //提亮
+    //brighten
     if(uDimmingRatio > 1.0){
         blurImg.rgb = toLinearSrgb(blurImg.rgb);
         blurImg.rgb = blurImg.rgb * uDimmingRatio;
@@ -198,7 +198,7 @@ half4 blurEffect(float2 uv) {
             vibrancyColor.a = 0.95;
         }
     }
-    //压暗
+    //darken
     if(uDimmingRatio > 1.0){
         vibrancyColor.rgb = toLinearSrgb(vibrancyColor.rgb);
         vibrancyColor.rgb = vibrancyColor.rgb / uDimmingRatio;
@@ -215,13 +215,13 @@ half3 convertP3tosRGB(half3 rgbP3) {
     half3 srgb = half3(rgbP3.r * r1.r + rgbP3.g * r1.g + rgbP3.b * r1.b, rgbP3.r * r2.r + rgbP3.g * r2.g + rgbP3.b * r2.b, rgbP3.r * r3.r + rgbP3.g * r3.g + rgbP3.b * r3.b);
     return saturate(srgb);
 }
-//锁屏小组件透彩色
+//lock screen widget vibrancy
 half4 sepVibrancyEffect(float2 fragcoord) {
     half4 result, tempContentColor;
     half4 contentColor = uContext.eval(fragcoord);
     half4 fColor1, fColor2, bColor;
     half4 blurImg = uBackground.eval(fragcoord);
-    //提亮
+    //brighten
     if(uDimmingRatio > 1.0){
         blurImg.rgb = toLinearSrgb(blurImg.rgb);
         blurImg.rgb = blurImg.rgb * uDimmingRatio;
@@ -245,7 +245,7 @@ half4 sepVibrancyEffect(float2 fragcoord) {
     if (blurImg.r + blurImg.g + blurImg.b + blurImg.a <= 0.0) {
         result.a = blurImg.a;
     }
-    //压暗
+    //darken
     if(uDimmingRatio > 1.0){
         result.rgb = toLinearSrgb(result.rgb);
         result.rgb = result.rgb / uDimmingRatio;

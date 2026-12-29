@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: '编译通过后发布当前版本'
+        description: 'Publish the current version after a successful build'
         type: boolean
         default: false
 

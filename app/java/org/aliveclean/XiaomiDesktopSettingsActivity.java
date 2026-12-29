@@ -20,14 +20,14 @@ public final class XiaomiDesktopSettingsActivity extends Activity {
             ui=new SettingsUi(this);
             Bundle current=XiaomiState.call(this,"motionRead",null);
             amplitude=current.getInt("amplitude");responsiveness=current.getInt("responsiveness");
-            LinearLayout screen=SettingsScreen.create(this,ui,"桌面设置");
+            LinearLayout screen=SettingsScreen.create(this,ui,"Home settings");
             ScrollView scroll=new ScrollView(this);screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
             LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(20),dp(12),dp(20),dp(24));scroll.addView(panel);
-            TextView title=text("小米超级壁纸",20);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);panel.addView(title);
-            TextView summary=text("设置适用于全部小米超级壁纸，保存后立即生效。0 为小米默认效果。",14);summary.setPadding(0,dp(12),0,dp(20));panel.addView(summary);
-            slider(panel,0,"桌面滑动幅度","−100 静止 · 0 默认 · +100 放大",amplitude);
-            slider(panel,1,"桌面滑动跟手度","−100 延后 · 0 默认 · +100 即时跟手",responsiveness);
-            TextView restore=text("恢复小米默认",16);restore.setTextColor(0xff1687ff);restore.setGravity(Gravity.CENTER);restore.setMinHeight(dp(52));
+            TextView title=text("Xiaomi super wallpapers",20);title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);panel.addView(title);
+            TextView summary=text("Applies to every Xiaomi super wallpaper as soon as it is saved. 0 is the Xiaomi default.",14);summary.setPadding(0,dp(12),0,dp(20));panel.addView(summary);
+            slider(panel,0,"Home swipe range","−100 still · 0 default · +100 wider",amplitude);
+            slider(panel,1,"Home swipe response","−100 delayed · 0 default · +100 instant",responsiveness);
+            TextView restore=text("Restore Xiaomi defaults",16);restore.setTextColor(0xff1687ff);restore.setGravity(Gravity.CENTER);restore.setMinHeight(dp(52));
             panel.addView(restore);restore.setOnClickListener(v->{amplitude=responsiveness=0;sliders[0].setProgress(100);sliders[1].setProgress(100);save();});
         }catch(Exception error){SettingsScreen.fail(this,error);}
     }
@@ -51,7 +51,7 @@ public final class XiaomiDesktopSettingsActivity extends Activity {
     private void persist(){Bundle b=new Bundle();b.putInt("amplitude",amplitude);b.putInt("responsiveness",responsiveness);
         android.content.Context app=getApplicationContext();
         saves.execute(()->{try{XiaomiState.call(app,"motionSave",b);}catch(RuntimeException error){
-            main.post(()->{if(!isDestroyed())Toast.makeText(this,"桌面设置保存失败",Toast.LENGTH_SHORT).show();});
+            main.post(()->{if(!isDestroyed())Toast.makeText(this,"Could not save the home settings",Toast.LENGTH_SHORT).show();});
         }});
     }
     @Override protected void onPause(){flush();super.onPause();}

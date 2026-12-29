@@ -2,19 +2,19 @@
   {
     "id": 301,
     "slug": "damos",
-    "name": "大漠",
+    "name": "Desert",
     "palette": "damos.json"
   },
   {
     "id": 302,
     "slug": "jiguang",
-    "name": "极光",
+    "name": "Aurora",
     "palette": "jiguang.json"
   },
   {
     "id": 303,
     "slug": "yuanhai",
-    "name": "远海",
+    "name": "Distant Sea",
     "palette": "yuanhai.json"
   }
 ]

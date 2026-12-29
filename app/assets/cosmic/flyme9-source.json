@@ -1,6 +1,6 @@
 {
-  "source": "Flyme 9 系统公共组件 1.8.15 / com.meizu.flyme.sdkstage",
-  "note": "Cosmic variants 园蓝/梅洛/金杏/青提, registered as fresh catalogue IDs",
+  "source": "Flyme 9 public system component 1.8.15 / com.meizu.flyme.sdkstage",
+  "note": "Cosmic variants Garden Blue/Merlot/Golden Apricot/Green Grape, registered as fresh catalogue IDs",
   "assets": {
     "assets/shader/cosmic/cosmic_v1.json": "db0c29a2b6c9de3c9aca7bde08f47d9000a6df52b5f1ae5ebb87c9f8d55e3aac",
     "assets/shader/cosmic/cosmic_v1_dark.json": "1a50c8e8a3c55ed53fbfeee58bcdb0679aa1428c7b5f4d2b8745b1e8917cc5d8",

@@ -2,7 +2,7 @@
 
 The original renderer (gradient/l.java) binds 16 colours and 6 animated
 polynomial splines. The colours live in the per-variant config classes
-(gradient/i.java = 大漠, j.java = 极光, k.java = 远海); the splines are the same
+(gradient/i.java = Desert, j.java = Aurora, k.java = Distant Sea); the splines are the same
 for all three and are constants in the renderer.
 
 Field mapping inside the renderer, colour slot name -> config field:
@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'app/assets/gradient'
 
 VARIANTS = [
-    ('i', 'damos', '大漠'),
-    ('j', 'jiguang', '极光'),
-    ('k', 'yuanhai', '远海'),
+    ('i', 'damos', 'Desert'),
+    ('j', 'jiguang', 'Aurora'),
+    ('k', 'yuanhai', 'Distant Sea'),
 ]
 
 # Renderer colour slot -> config field name, in binding order.

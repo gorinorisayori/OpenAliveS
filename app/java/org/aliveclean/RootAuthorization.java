@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 /** One bounded process-wide request; permission dialogs can pause any activity. */
 final class RootAuthorization {
     enum Status {
-        GRANTED("Root 已授权"),DENIED("Root 未授权"),UNAVAILABLE("Root 不可用"),TIMEOUT("Root 授权超时");
+        GRANTED("Root granted"),DENIED("Root not granted"),UNAVAILABLE("Root unavailable"),TIMEOUT("Root request timed out");
         final String text;Status(String text){this.text=text;}
     }
     private static final Handler MAIN=new Handler(Looper.getMainLooper());

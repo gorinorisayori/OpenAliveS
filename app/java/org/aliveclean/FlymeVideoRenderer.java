@@ -17,7 +17,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
-/** Original Flyme 9 浪流/深潜/涟漪 videos, OES shaders and playback clock. */
+/** Original Flyme 9 The Wave/Deep Diving/The Ripple videos, OES shaders and playback clock. */
 final class FlymeVideoRenderer implements WallpaperRenderer {
     private static final String BASE="flyme-video/";
     private final int width,height;

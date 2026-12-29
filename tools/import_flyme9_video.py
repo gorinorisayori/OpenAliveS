@@ -13,9 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'app/assets/flyme-video'
 VARIANTS = (
-    (401, 'langliu', '浪流', 'The wave', 9_983_333, 600, 10_000_000),
-    (402, 'shenqian', '深潜', 'Deep diving', 8_000_000, 481, 8_016_667),
-    (403, 'lianyi', '涟漪', 'The ripple', 9_950_000, 598, 9_966_667),
+    (401, 'langliu', 'The Wave', 'The wave', 9_983_333, 600, 10_000_000),
+    (402, 'shenqian', 'Deep Diving', 'Deep diving', 8_000_000, 481, 8_016_667),
+    (403, 'lianyi', 'The Ripple', 'The ripple', 9_950_000, 598, 9_966_667),
 )
 
 

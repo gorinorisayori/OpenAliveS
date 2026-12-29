@@ -91,7 +91,7 @@ def main():
     for name in shaders:
         shader('shader/cosmic/'+name)
     (dest / 'catalog.json').write_bytes((json.dumps(catalogue, ensure_ascii=False, indent=2)+'\n').encode('utf-8'))
-    (dest / 'source.json').write_bytes((json.dumps(dict(source='魅族22 FlymeOS / AliveWallPaper.apk',
+    (dest / 'source.json').write_bytes((json.dumps(dict(source='Meizu 22 FlymeOS / AliveWallPaper.apk',
         package=manifest.get('package'), assets=hashes), ensure_ascii=False, indent=2)+'\n').encode('utf-8'))
     audit = ROOT / 'build/official-alive-inventory.json'
     audit.write_text(json.dumps(inventory, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

@@ -27,7 +27,7 @@ def main():
     with zipfile.ZipFile(target) as src:
         assert all(hashlib.sha256(src.read(name)).hexdigest() == digest for name, digest in hashes.items())
     (out/'settings-ui.sha256').write_bytes(hashlib.sha256(target.read_bytes()).hexdigest().encode('ascii'))
-    (out/'settings-ui-source.json').write_bytes((json.dumps(dict(source='魅族22 FlymeOS / WallpaperSetting.apk',
+    (out/'settings-ui-source.json').write_bytes((json.dumps(dict(source='Meizu 22 FlymeOS / WallpaperSetting.apk',
         sourceSha256=hashlib.sha256(args.apk.read_bytes()).hexdigest(), entries=hashes), ensure_ascii=False, indent=2)+'\n').encode('utf-8'))
     print('Original entries:', len(hashes), 'bundle bytes:', target.stat().st_size)
 

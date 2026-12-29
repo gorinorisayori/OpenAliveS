@@ -26,7 +26,7 @@ def number(text):
 
 def extract(apk):
     output = ROOT/'app/assets/native-clock/templates/flyme'
-    provenance = {'source': '魅族22 FlymeOS / SystemUIEditor.apk',
+    provenance = {'source': 'Meizu 22 FlymeOS / SystemUIEditor.apk',
                   'apk_sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'templates': []}
     with ZipFile(apk) as source:
         for name in TEMPLATES:

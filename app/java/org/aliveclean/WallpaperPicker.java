@@ -57,7 +57,7 @@ final class WallpaperPicker {
         if(start(activity,target(new Intent(Intent.ACTION_SET_WALLPAPER),wallpaper),request)){
             manualSelection(activity);return false;
         }
-        throw new ActivityNotFoundException("未找到可用的系统壁纸应用，请启用系统壁纸或主题应用后重试");
+        throw new ActivityNotFoundException("No system wallpaper app was found; enable the system wallpaper or themes app and try again");
     }
 
     private static Intent target(Intent intent,ComponentName wallpaper){
@@ -66,7 +66,7 @@ final class WallpaperPicker {
 
     private static void manualSelection(Activity activity){
         // A launcher is not a component-preview API: OEMs may ignore the extra.
-        Toast.makeText(activity,"系统未提供直接预览入口，请在动态壁纸中选择 OpenAlive 对应壁纸；若列表没有它，请启用系统动态壁纸选择器",Toast.LENGTH_LONG).show();
+        Toast.makeText(activity,"The system has no direct preview; choose the OpenAlive wallpaper under live wallpapers. If it is missing, enable the system live wallpaper picker",Toast.LENGTH_LONG).show();
     }
 
     private static boolean start(Activity activity,Intent intent,int request){

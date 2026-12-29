@@ -54,7 +54,7 @@ def main():
     if not vertices or len(indices)%3:raise ValueError('Invalid triangle mesh')
     (dest/'cosmic/phoenix.bin').write_bytes(struct.pack('<II',len(vertices)//8,len(indices))+struct.pack(f'<{len(vertices)}f',*vertices)+struct.pack(f'<{len(indices)}I',*indices))
     hashes['assets/model/new_9w_02.obj']=hashlib.sha256(mesh.read_bytes()).hexdigest()
-    (dest/'cosmic/phoenix-source.json').write_text(json.dumps(dict(source='魅族22 FlymeOS / AliveWallPaper.apk',assets=hashes),ensure_ascii=False,indent=2)+'\n',encoding='utf8')
+    (dest/'cosmic/phoenix-source.json').write_text(json.dumps(dict(source='Meizu 22 FlymeOS / AliveWallPaper.apk',assets=hashes),ensure_ascii=False,indent=2)+'\n',encoding='utf8')
     (dest/'cosmic/catalog.json').write_text(json.dumps(catalog,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
     print('Phoenix variants:',len(catalog)-13,'mesh vertices:',len(vertices)//8)
 if __name__=='__main__':main()

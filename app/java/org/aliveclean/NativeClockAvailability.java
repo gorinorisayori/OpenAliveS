@@ -35,7 +35,7 @@ final class NativeClockAvailability {
         RETRIES.setKeepAliveTime(30,java.util.concurrent.TimeUnit.SECONDS);
         RETRIES.allowCoreThreadTimeOut(true);
     }
-    private static volatile String unavailableMessage="尚未连接系统时钟模块，请检查模块作用域和加载状态";
+    private static volatile String unavailableMessage="The system clock module is not connected; check the module scope and whether it is loaded";
     static String unavailableMessage(){return unavailableMessage;}
 
     private static void watchFirstUnlock(Context app){
@@ -142,11 +142,11 @@ final class NativeClockAvailability {
         try{
             Bundle reply=caller.getContentResolver().call(URI,"status",null,null);
             int api=reply==null?0:reply.getInt("api");
-            unavailableMessage=api>0&&api!=API?"系统仍在使用旧版时钟模块，请正常重启手机后再选择":
-                    "系统时钟模块尚未完成初始化，请检查模块加载状态";
+            unavailableMessage=api>0&&api!=API?"The system is still using an old clock module; restart the phone normally, then choose again":
+                    "The system clock module has not finished initializing; check whether the module is loaded";
             return api==API;
         }catch(Exception unavailable){
-            unavailableMessage="无法连接 OpenAlive 时钟服务，请检查应用与模块的运行状态";
+            unavailableMessage="Could not reach the OpenAlive clock service; check that the app and module are running";
             return false;
         }
     }

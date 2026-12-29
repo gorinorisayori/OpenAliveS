@@ -24,7 +24,7 @@ public final class VivoEditorFlowProbe extends Instrumentation {
         }return null;
     }
     android.widget.SeekBar findSensitivity(View view){
-        if(view instanceof android.widget.SeekBar&&view.getContentDescription()!=null&&view.getContentDescription().toString().startsWith("传感器灵敏度"))return (android.widget.SeekBar)view;
+        if(view instanceof android.widget.SeekBar&&view.getContentDescription()!=null&&view.getContentDescription().toString().startsWith("Sensor sensitivity"))return (android.widget.SeekBar)view;
         if(view instanceof ViewGroup)for(int i=0;i<((ViewGroup)view).getChildCount();i++){
             android.widget.SeekBar found=findSensitivity(((ViewGroup)view).getChildAt(i));if(found!=null)return found;
         }return null;
@@ -85,7 +85,7 @@ public final class VivoEditorFlowProbe extends Instrumentation {
                         call(a,"showPanel",new Class<?>[]{int.class},0);
                         Dialog panel=(Dialog)get(a,"panel");View root=panel.getWindow().getDecorView();
                         check(a.getRequestedOrientation()==android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,"Editor requested non-portrait orientation");
-                        android.widget.Switch zoom=findSwitch(root,"息屏与亮屏壁纸缩放"),aod=findSwitch(root,"息屏保持动态效果");
+                        android.widget.Switch zoom=findSwitch(root,"Zoom between AOD and screen on"),aod=findSwitch(root,"Keep motion on AOD");
                         check(zoom!=null&&aod!=null,"Missing wallpaper switches");
                         ViewGroup body=(ViewGroup)zoom.getParent();
                         check(aod.getParent()==body&&body.indexOfChild(aod)==body.indexOfChild(zoom)+1,"AOD option must follow zoom");

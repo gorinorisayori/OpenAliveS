@@ -25,8 +25,8 @@ final class XiaomiPacks {
     static synchronized List<Pack> all(Context c)throws Exception{
         if(catalog==null){JSONArray a=new JSONArray(AssetGl.text(c.getAssets(),"xiaomi/catalog.json"));ArrayList<Pack> list=new ArrayList<>();for(int i=0;i<a.length();i++)list.add(new Pack(a.getJSONObject(i)));catalog=Collections.unmodifiableList(list);}return catalog;
     }
-    static Pack get(Context c,String id)throws Exception{for(Pack p:all(c))if(p.id.equals(id))return p;throw new IOException("未知的小米壁纸");}
-    static File directory(Context c)throws IOException{File dir=new File(c.getFilesDir(),"xiaomi-packs");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("无法创建壁纸目录");return dir;}
+    static Pack get(Context c,String id)throws Exception{for(Pack p:all(c))if(p.id.equals(id))return p;throw new IOException("Unknown Xiaomi wallpaper");}
+    static File directory(Context c)throws IOException{File dir=new File(c.getFilesDir(),"xiaomi-packs");if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Could not create the wallpaper folder");return dir;}
     static String hash(File f)throws Exception{MessageDigest d=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(f)){byte[] b=new byte[65536];for(int n;(n=in.read(b))!=-1;)d.update(b,0,n);}StringBuilder s=new StringBuilder();for(byte b:d.digest())s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
     static File find(Context c,Pack p)throws Exception{
         File stored=new File(directory(c),p.digest+".apk");
@@ -35,7 +35,7 @@ final class XiaomiPacks {
         catch(PackageManager.NameNotFoundException|IOException missingOrDifferentVersion){}
         return XiaomiBuiltinPacks.prepare(c,p);
     }
-    static void verify(File f,Pack p)throws Exception{if(f.length()!=p.bytes||!p.digest.equals(hash(f)))throw new IOException("壁纸包版本不匹配："+p.title);}
+    static void verify(File f,Pack p)throws Exception{if(f.length()!=p.bytes||!p.digest.equals(hash(f)))throw new IOException("Wallpaper pack version mismatch: "+p.title);}
     static Resources resources(Context c,Pack p,File f)throws Exception{
         ApplicationInfo info=new ApplicationInfo();info.packageName=p.pkg();info.sourceDir=info.publicSourceDir=f.getPath();info.uid=android.os.Process.myUid();return c.getPackageManager().getResourcesForApplication(info);
     }

@@ -127,7 +127,7 @@ final class NativeVivoClockFace extends FrameLayout {
         Calendar cal=Calendar.getInstance(zone);cal.setTimeInMillis(time);
         int hour=cal.get(format24?Calendar.HOUR_OF_DAY:Calendar.HOUR);if(!format24&&hour==0)hour=12;
         String hh=String.format(Locale.ROOT,"%02d",hour),mm=String.format(Locale.ROOT,"%02d",cal.get(Calendar.MINUTE));
-        java.text.SimpleDateFormat dateFormat=new java.text.SimpleDateFormat("M月d日 E",Locale.CHINA);dateFormat.setTimeZone(zone);
+        java.text.SimpleDateFormat dateFormat=new java.text.SimpleDateFormat("EEE, MMM d",Locale.ENGLISH);dateFormat.setTimeZone(zone);
         for(TextView text:labels){
             String name=name(text),value=null;
             switch(name){
@@ -139,7 +139,7 @@ final class NativeVivoClockFace extends FrameLayout {
                 case "minute_second":value=mm.substring(1);break;
                 case "colon":value=":";text.setVisibility(style.group==3||style.group==8||style.group>=10?GONE:VISIBLE);break;
                 case "date":value=style.group==5||style.group==6?(cal.get(Calendar.MONTH)+1)+"/"+cal.get(Calendar.DAY_OF_MONTH):dateFormat.format(cal.getTime());break;
-                case "week":value=new java.text.SimpleDateFormat("EEEE",Locale.CHINA).format(cal.getTime());break;
+                case "week":value=new java.text.SimpleDateFormat("EEEE",Locale.ENGLISH).format(cal.getTime());break;
             }
             if(value!=null)text.setText(value);
         }

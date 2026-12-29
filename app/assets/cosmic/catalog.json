@@ -1,213 +1,213 @@
 [
   {
     "id": 1,
-    "name": "星云绿",
+    "name": "Nebula Green",
     "thumbnail": "v1.png",
     "officialVisible": false
   },
   {
     "id": 3,
-    "name": "朝阳金",
+    "name": "Sunrise Gold",
     "thumbnail": "v3.png",
     "officialVisible": false
   },
   {
     "id": 4,
-    "name": "定胜青",
+    "name": "Dingsheng Cyan",
     "thumbnail": "v4.png",
     "officialVisible": true
   },
   {
     "id": 6,
-    "name": "悦动黄",
+    "name": "Lively Yellow",
     "thumbnail": "v6.png",
     "officialVisible": false
   },
   {
     "id": 7,
-    "name": "热爱粉",
+    "name": "Passion Pink",
     "thumbnail": "v7.png",
     "officialVisible": false
   },
   {
     "id": 8,
-    "name": "曙光银",
+    "name": "Dawn Silver",
     "thumbnail": "v8.png",
     "officialVisible": false
   },
   {
     "id": 9,
-    "name": "太空银",
+    "name": "Space Silver",
     "thumbnail": "v9.png",
     "officialVisible": false
   },
   {
     "id": 10,
-    "name": "先锋灰",
+    "name": "Pioneer Gray",
     "thumbnail": "v10.png",
     "officialVisible": false
   },
   {
     "id": 11,
-    "name": "星纪摩卡",
+    "name": "Xingji Mocha",
     "thumbnail": "v11.png",
     "officialVisible": false
   },
   {
     "id": 12,
-    "name": "星辰黑",
+    "name": "Starry Black",
     "thumbnail": "v12.png",
     "officialVisible": false
   },
   {
     "id": 13,
-    "name": "破晓灰",
+    "name": "Daybreak Gray",
     "thumbnail": "v13.png",
     "officialVisible": false
   },
   {
     "id": 14,
-    "name": "晨曦紫",
+    "name": "Morning Purple",
     "thumbnail": "v14.png",
     "officialVisible": false
   },
   {
     "id": 15,
-    "name": "白",
+    "name": "White",
     "thumbnail": "v15.png",
     "officialVisible": false
   },
   {
     "id": 101,
-    "name": "热爱",
+    "name": "Passion",
     "thumbnail": "v101.png",
     "family": "phoenix"
   },
   {
     "id": 102,
-    "name": "无界",
+    "name": "Boundless",
     "thumbnail": "v102.png",
     "family": "phoenix"
   },
   {
     "id": 103,
-    "name": "未来",
+    "name": "Future",
     "thumbnail": "v103.png",
     "family": "phoenix"
   },
   {
     "id": 104,
-    "name": "星际",
+    "name": "Interstellar",
     "thumbnail": "v104.png",
     "family": "phoenix"
   },
   {
     "id": 105,
-    "name": "星辰",
+    "name": "Stars",
     "thumbnail": "v105.png",
     "family": "phoenix"
   },
   {
     "id": 201,
-    "name": "波子汽水",
+    "name": "Ramune Soda",
     "thumbnail": "v201.png",
     "family": "bubble"
   },
   {
     "id": 202,
-    "name": "气泡黑咖",
+    "name": "Sparkling Black Coffee",
     "thumbnail": "v202.png",
     "family": "bubble"
   },
   {
     "id": 203,
-    "name": "抹茶拿铁",
+    "name": "Matcha Latte",
     "thumbnail": "v203.png",
     "family": "bubble"
   },
   {
     "id": 204,
-    "name": "桃香乌龙",
+    "name": "Peach Oolong",
     "thumbnail": "v204.png",
     "family": "bubble"
   },
   {
     "id": 205,
-    "name": "蓝莓苏打",
+    "name": "Blueberry Soda",
     "thumbnail": "v205.png",
     "family": "bubble"
   },
   {
     "id": 16,
-    "name": "园蓝",
+    "name": "Garden Blue",
     "thumbnail": "v16.png"
   },
   {
     "id": 17,
-    "name": "梅洛",
+    "name": "Merlot",
     "thumbnail": "v17.png"
   },
   {
     "id": 18,
-    "name": "金杏",
+    "name": "Golden Apricot",
     "thumbnail": "v18.png"
   },
   {
     "id": 19,
-    "name": "青提",
+    "name": "Green Grape",
     "thumbnail": "v19.png"
   },
   {
     "id": 301,
-    "name": "大漠",
+    "name": "Desert",
     "thumbnail": "gradient_damos.png",
     "family": "gradient"
   },
   {
     "id": 302,
-    "name": "极光",
+    "name": "Aurora",
     "thumbnail": "gradient_jiguang.png",
     "family": "gradient"
   },
   {
     "id": 303,
-    "name": "远海",
+    "name": "Distant Sea",
     "thumbnail": "gradient_yuanhai.png",
     "family": "gradient"
   },
   {
     "id": 401,
-    "name": "浪流",
+    "name": "The Wave",
     "thumbnail": "flyme-video/langliu.png",
     "family": "video"
   },
   {
     "id": 402,
-    "name": "深潜",
+    "name": "Deep Diving",
     "thumbnail": "flyme-video/shenqian.png",
     "family": "video"
   },
   {
     "id": 403,
-    "name": "涟漪",
+    "name": "The Ripple",
     "thumbnail": "flyme-video/lianyi.png",
     "family": "video"
   },
   {
     "id": 501,
-    "name": "3D壁纸 V4",
+    "name": "3D Wallpaper V4",
     "thumbnail": "stereo/preview_v4.png",
     "family": "stereo"
   },
   {
     "id": 502,
-    "name": "3D壁纸 V5",
+    "name": "3D Wallpaper V5",
     "thumbnail": "stereo/preview_v5.png",
     "family": "stereo"
   },
   {
     "id": 503,
-    "name": "3D壁纸 V6",
+    "name": "3D Wallpaper V6",
     "thumbnail": "stereo/preview_v6.png",
     "family": "stereo"
   }

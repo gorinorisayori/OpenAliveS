@@ -22,7 +22,7 @@ final class SettingsScreen {
         if(activity instanceof HomeActivity){
             type.getMethod("setNavigationIcon",Drawable.class).invoke(toolbar,new Object[]{null});
             Menu menu=(Menu)type.getMethod("getMenu").invoke(toolbar);
-            MenuItem desktop=menu.add("小米桌面设置");
+            MenuItem desktop=menu.add("Xiaomi home settings");
             desktop.setIcon(activity.getDrawable(R.drawable.ic_xiaomi_official));
             desktop.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
             desktop.setOnMenuItemClickListener(item->{activity.startActivity(new android.content.Intent(activity,XiaomiDesktopSettingsActivity.class));return true;});
@@ -30,7 +30,7 @@ final class SettingsScreen {
             Drawable back=ui.getDrawable(ui.id("drawable","ic_back_wallpaper_apply")).mutate();
             back.setTint(ui.color("colorOnSurface"));
             type.getMethod("setNavigationIcon",Drawable.class).invoke(toolbar,back);
-            type.getMethod("setNavigationContentDescription",CharSequence.class).invoke(toolbar,"返回");
+            type.getMethod("setNavigationContentDescription",CharSequence.class).invoke(toolbar,"Back");
             type.getMethod("setNavigationOnClickListener",View.OnClickListener.class).invoke(toolbar,(View.OnClickListener)v->activity.finish());
         }
         screen.addView(toolbar,new LinearLayout.LayoutParams(-1,ui.getResources().getDimensionPixelSize(ui.id("dimen","mz_action_bar_default_height_appcompat"))));
@@ -38,7 +38,7 @@ final class SettingsScreen {
     }
     static void fail(Activity activity,Exception error){
         android.util.Log.e("AliveClean","Official settings UI failed",error);
-        new android.app.AlertDialog.Builder(activity).setTitle("页面无法打开").setMessage(error.toString())
-            .setPositiveButton("关闭",(d,w)->activity.finish()).setOnCancelListener(d->activity.finish()).show();
+        new android.app.AlertDialog.Builder(activity).setTitle("Could not open the page").setMessage(error.toString())
+            .setPositiveButton("Close",(d,w)->activity.finish()).setOnCancelListener(d->activity.finish()).show();
     }
 }

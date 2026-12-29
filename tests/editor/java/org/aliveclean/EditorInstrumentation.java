@@ -73,8 +73,8 @@ public final class EditorInstrumentation extends Instrumentation {
         scene(1);click(find("btn_wallpaper_picker"));
         Dialog source=dialog();check(source.getClass().getName().equals("z5.g"),"Not the original Flyme dialog");
         ListView list=list(source.getWindow().getDecorView());
-        check("魅族壁纸".contentEquals(list.getAdapter().getItem(0).toString()),"Chinese ROM source label corrupted");
-        check("自选照片".contentEquals(list.getAdapter().getItem(1).toString()),"Chinese custom source label corrupted");
+        check("Meizu wallpapers".contentEquals(list.getAdapter().getItem(0).toString()),"Chinese ROM source label corrupted");
+        check("Choose a photo".contentEquals(list.getAdapter().getItem(1).toString()),"Chinese custom source label corrupted");
         item(source,1);
         Dialog providers=dialog();ListView providersList=list(providers.getWindow().getDecorView());
         check(providersList.getCount()==3,"Not three photo sources");
@@ -106,10 +106,10 @@ public final class EditorInstrumentation extends Instrumentation {
             for(int scene=0;scene<3;scene++)scene(scene);
             scene(0);click(find("aod_style"));
             check(field(editor,"visiblePanel")!=null,"Native sheet not shown");
-            order("相框照片","调整取景","樱花示例","启航","留光");
-            click(option("启航"));check(draft.getInt("aod",-1)==0,"Sphere style not selected");
-            order("更换照片","启航","留光");
-            String[] styles={"星月","轻启","山脉","银河"};
+            order("Frame photo","Framing","Sakura example","Set Sail","Leave Light");
+            click(option("Set Sail"));check(draft.getInt("aod",-1)==0,"Sphere style not selected");
+            order("Change photo","Set Sail","Leave Light");
+            String[] styles={"Moon & Star","Light Start","Mountain","Galaxy"};
             for(int i=0;i<styles.length;i++){
                 int id=i+2;click(option(styles[i]));check(draft.getInt("aod",-1)==id,"Photo style not selected "+id);
                 check(new SceneOptions(draft).aod==id,"Photo style silently fell back "+id);
@@ -118,10 +118,10 @@ public final class EditorInstrumentation extends Instrumentation {
                 for(int scene:new int[]{1,2,0}){scene(scene);rendered(id);}
                 click(find("aod_style"));
             }
-            click(option("留光"));check(draft.getInt("aod",-1)==1,"Frame style not selected");
+            click(option("Leave Light"));check(draft.getInt("aod",-1)==1,"Frame style not selected");
             rendered(1);
-            order("相框照片","调整取景","樱花示例","启航","留光");
-            check(option("调整取景")!=null,"Frame crop action missing");
+            order("Frame photo","Framing","Sakura example","Set Sail","Leave Light");
+            check(option("Framing")!=null,"Frame crop action missing");
             runOnMainSync(()->check(editor.closePanel(),"Back did not consume sheet"));idle();
             check(field(editor,"visiblePanel")==null,"Native sheet not dismissed");
             sourceMenu();runOnMainSync(()->dialog().dismiss());idle();
@@ -143,7 +143,7 @@ public final class EditorInstrumentation extends Instrumentation {
                 }
             }finally{removeMonitor(monitor);}
             // The frame photo and shared wallpaper must retain distinct destinations.
-            scene(0);click(find("aod_style"));click(option("相框照片"));
+            scene(0);click(find("aod_style"));click(option("Frame photo"));
             check(((Integer)field(activity,"importTarget"))==2,"Frame image would overwrite shared wallpaper");
             runOnMainSync(()->dialog().dismiss());idle();
             scene(2);click(find("btn_image_picker"));

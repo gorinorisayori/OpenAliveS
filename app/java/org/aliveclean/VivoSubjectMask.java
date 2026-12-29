@@ -66,9 +66,9 @@ final class VivoSubjectMask {
         try(InputStream in=context.getAssets().open("vivo/models/u2netp.onnx");FileOutputStream out=new FileOutputStream(temporary)){
             byte[] buffer=new byte[65536];for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);out.getFD().sync();
         }
-        if(!HASH.equals(hash(temporary))){temporary.delete();throw new IOException("主体模型校验失败");}
-        if(target.exists()&&!target.delete())throw new IOException("无法更新主体模型");
-        if(!temporary.renameTo(target))throw new IOException("无法保存主体模型");return target;
+        if(!HASH.equals(hash(temporary))){temporary.delete();throw new IOException("The subject model failed its checksum");}
+        if(target.exists()&&!target.delete())throw new IOException("Could not update the subject model");
+        if(!temporary.renameTo(target))throw new IOException("Could not save the subject model");return target;
     }
     private static String hash(File file)throws Exception{
         MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream input=new FileInputStream(file)){byte[] bytes=new byte[65536];for(int n;(n=input.read(bytes))!=-1;)digest.update(bytes,0,n);}

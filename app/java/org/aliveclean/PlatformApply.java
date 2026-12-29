@@ -36,7 +36,7 @@ public final class PlatformApply {
             }
             WallpaperManager manager=WallpaperManager.getInstance(context);
             WallpaperInfo info=AppliedWallpaper.lock(manager);
-            if(!AppliedWallpaper.supported(info))throw new IllegalStateException("请在系统壁纸应用器中将 OpenAlive 应用到锁屏或桌面与锁屏");
+            if(!AppliedWallpaper.supported(info))throw new IllegalStateException("Use the system wallpaper picker to apply OpenAlive to the lock screen, or to home and lock");
             stage="settings";
             JSONObject report;
             try(PlatformProvider settings=new PlatformProvider("settings",0)){

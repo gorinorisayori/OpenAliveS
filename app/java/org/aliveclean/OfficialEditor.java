@@ -90,19 +90,19 @@ final class OfficialEditor implements AutoCloseable {
         ViewGroup switchRow=(ViewGroup)switchView.getParent();
         switchRow.removeViewAt(1);switchRow.removeView(switchView);
         cosmicControls=new LinearLayout(activity);cosmicControls.setOrientation(LinearLayout.VERTICAL);
-        keepLockSwitch=toggle(cosmicControls,"桌面保持锁屏效果");
-        cosmicAodSwitch=toggle(cosmicControls,"息屏动画持续播放");
-        cosmicHomeSwitch=toggle(cosmicControls,"锁屏与桌面动画持续播放");
+        keepLockSwitch=toggle(cosmicControls,"Keep the lock effect on home");
+        cosmicAodSwitch=toggle(cosmicControls,"Keep AOD animation playing");
+        cosmicHomeSwitch=toggle(cosmicControls,"Keep lock & home animating");
         stereoControls=new LinearLayout(activity);stereoControls.setOrientation(LinearLayout.VERTICAL);
         cosmicControls.addView(stereoControls,new LinearLayout.LayoutParams(-1,-2));
-        stereoAodSwitch=toggle(stereoControls,"息屏保持动态效果");
+        stereoAodSwitch=toggle(stereoControls,"Keep motion on AOD");
         stereoAodSwitch.setOnCheckedChangeListener((button,value)->{if(!bindingKeepLock&&!busy&&options!=null)actions.continuous("stereo_aod_animation",value);});
         stereoSensitivityLabel=new TextView(ui);stereoSensitivityLabel.setTextColor(-1);stereoSensitivityLabel.setTextSize(15);
         stereoSensitivityLabel.setPadding(dp(16),dp(12),dp(16),0);stereoControls.addView(stereoSensitivityLabel);
         stereoSensitivity=new SeekBar(ui);stereoSensitivity.setMax(100);
         stereoSensitivity.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff70aeff));
         stereoSensitivity.setThumbTintList(android.content.res.ColorStateList.valueOf(0xff70aeff));
-        stereoSensitivity.setContentDescription("传感器灵敏度，负50至正50，0为Flyme默认");
+        stereoSensitivity.setContentDescription("Sensor sensitivity, minus 50 to plus 50, 0 is the Flyme default");
         LinearLayout.LayoutParams slider=new LinearLayout.LayoutParams(-1,dp(44));slider.setMargins(dp(16),0,dp(16),0);
         stereoControls.addView(stereoSensitivity,slider);
         stereoSensitivity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -111,22 +111,22 @@ final class OfficialEditor implements AutoCloseable {
             public void onStopTrackingTouch(SeekBar bar){}
         });
         LinearLayout ends=new LinearLayout(activity);ends.setPadding(dp(16),0,dp(16),0);
-        TextView low=new TextView(ui),high=new TextView(ui);low.setText("−50  更缓");high.setText("更灵敏  +50");
+        TextView low=new TextView(ui),high=new TextView(ui);low.setText("−50  Slower");high.setText("Faster  +50");
         low.setTextColor(0xffbdbdbd);high.setTextColor(0xffbdbdbd);low.setTextSize(12);high.setTextSize(12);high.setGravity(Gravity.END);
         ends.addView(low,new LinearLayout.LayoutParams(0,-2,1));ends.addView(high,new LinearLayout.LayoutParams(0,-2,1));stereoControls.addView(ends);
-        TextView reset=new TextView(ui);reset.setText("恢复默认（0）");reset.setTextSize(13);reset.setTextColor(0xff70aeff);
+        TextView reset=new TextView(ui);reset.setText("Restore default (0)");reset.setTextSize(13);reset.setTextColor(0xff70aeff);
         reset.setPadding(dp(16),dp(8),dp(16),dp(8));stereoControls.addView(reset);
         reset.setOnClickListener(v->{if(!busy){stereoSensitivity.setProgress(50);stereoLabel(0);actions.stereoSensitivity(0);}});
         View settingsBar=ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null);
         cosmicSettings=ui.find(settingsBar,"btn_alive_texture");
         ((ViewGroup)cosmicSettings.getParent()).removeView(cosmicSettings);
-        ((TextView)ui.find(cosmicSettings,"tv_alive_texture")).setText("动画设置");
+        ((TextView)ui.find(cosmicSettings,"tv_alive_texture")).setText("Animation");
         ((FrameLayout)find("fl_button_container")).addView(cosmicSettings,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
         cosmicSettings.setVisibility(View.GONE);
         cosmicSettings.setOnClickListener(v->{
             if(busy)return;
             if(cosmicControls.getParent()!=null)((ViewGroup)cosmicControls.getParent()).removeView(cosmicControls);
-            dialogs.content("动画设置",cosmicControls).show();
+            dialogs.content("Animation",cosmicControls).show();
         });
         keepLockSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.keepLock(checked);});
         cosmicAodSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.continuous("cosmic_continuous_aod",checked);});
@@ -158,7 +158,7 @@ final class OfficialEditor implements AutoCloseable {
     }
 
     private View find(String name){return ui.find(root,name);}
-    private void stereoLabel(int value){stereoSensitivityLabel.setText("灵敏度  "+(value>0?"+":"")+value+(value==0?"（Flyme 默认）":""));}
+    private void stereoLabel(int value){stereoSensitivityLabel.setText("Sensitivity  "+(value>0?"+":"")+value+(value==0?" (Flyme default)":""));}
     private CompoundButton toggle(LinearLayout parent,String label){
         LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),dp(4),dp(16),dp(4));
         TextView text=new TextView(ui);text.setText(label);text.setTextColor(-1);text.setTextSize(15);
@@ -209,7 +209,7 @@ final class OfficialEditor implements AutoCloseable {
         ui.find(bars[2],"btn_alive_effect").setVisibility(chosen.cosmic==0?View.VISIBLE:View.GONE);
         ui.find(bars[2],"split_line").setVisibility(chosen.cosmic==0?View.VISIBLE:View.GONE);
         // Keep the official photo button but make the shared-photo destination explicit.
-        ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(chosen.pairedFrame()?"锁屏与桌面照片":"壁纸");
+        ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(chosen.pairedFrame()?"Lock & home photo":"Wallpaper");
         if(visiblePanel!=null)visiblePanel.refresh();
         fit();
     }
@@ -258,7 +258,7 @@ final class OfficialEditor implements AutoCloseable {
             TextView title=(TextView)ui.find(container,"tv_title");title.setTextColor(-1);
             if(aod){
                 title.setCompoundDrawables(null,null,null,null);
-                TextView done=(TextView)ui.find(container,"btn_confirm");done.setText("完成");done.setOnClickListener(v->closePanel());
+                TextView done=(TextView)ui.find(container,"btn_confirm");done.setText("Done");done.setOnClickListener(v->closePanel());
             }
             title.setOnClickListener(v->closePanel());
             FrameLayout body=(FrameLayout)ui.find(container,aod?"aod_panel_container":"custom_panel_container");
@@ -266,7 +266,7 @@ final class OfficialEditor implements AutoCloseable {
             if(aod){
                 LinearLayout column=new LinearLayout(activity);column.setOrientation(LinearLayout.VERTICAL);
                 sailControls=new LinearLayout(activity);sailControls.setOrientation(LinearLayout.VERTICAL);
-                sailSwitch=toggle(sailControls,"息屏动画持续播放");
+                sailSwitch=toggle(sailControls,"Keep AOD animation playing");
                 sailSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingSail&&!busy&&options!=null&&options.cosmic==0&&options.aod==0)actions.continuous("sail_continuous_aod",checked);});
                 column.addView(sailControls,new LinearLayout.LayoutParams(-1,-2));column.addView(content,new LinearLayout.LayoutParams(-1,0,1));
                 body.addView(column,new FrameLayout.LayoutParams(-1,-1));
@@ -291,30 +291,30 @@ final class OfficialEditor implements AutoCloseable {
         void refresh(){
             choices.clear();
             if(aod){sailControls.setVisibility(options.cosmic==0&&options.aod==0?View.VISIBLE:View.GONE);bindingSail=true;sailSwitch.setChecked(options.sailContinuousAod);bindingSail=false;sailSwitch.setEnabled(!busy);}
-            ((TextView)ui.find(container,"tv_title")).setText(aod?"息屏":mode==1?"纹理":"特效");
+            ((TextView)ui.find(container,"tv_title")).setText(aod?"AOD":mode==1?"Texture":"Effects");
             if(aod){
                 if(options.pairedFrame()){
-                    choices.add(new Choice(-10,"相框照片","ic_wallpaper_picker"));
-                    choices.add(new Choice(-11,"调整取景","ic_wallpaper_texture_btn_icon"));
-                    choices.add(new Choice(-12,"樱花示例","alive_photo_wallpaper_aod_leave_light.png"));
-                }else choices.add(new Choice(-10,"更换照片","ic_wallpaper_picker"));
-                choices.add(new Choice(0,"启航","alive_photo_wallpaper_aod_set_sail.png"));
-                choices.add(new Choice(1,"留光","alive_photo_wallpaper_aod_leave_light.png"));
-                choices.add(new Choice(2,"星月","alive_photo_wallpaper_aod_moon_and_star.png"));
-                choices.add(new Choice(3,"轻启","alive_photo_wallpaper_aod_light_start.png"));
-                choices.add(new Choice(4,"山脉","alive_photo_wallpaper_aod_mountain.png"));
-                choices.add(new Choice(5,"银河","alive_photo_wallpaper_aod_galaxy.png"));
-                choices.add(new Choice(101,"全屏 AOD","alive_photo_wallpaper_aod_fullscreen.png"));
+                    choices.add(new Choice(-10,"Frame photo","ic_wallpaper_picker"));
+                    choices.add(new Choice(-11,"Framing","ic_wallpaper_texture_btn_icon"));
+                    choices.add(new Choice(-12,"Sakura example","alive_photo_wallpaper_aod_leave_light.png"));
+                }else choices.add(new Choice(-10,"Change photo","ic_wallpaper_picker"));
+                choices.add(new Choice(0,"Set Sail","alive_photo_wallpaper_aod_set_sail.png"));
+                choices.add(new Choice(1,"Leave Light","alive_photo_wallpaper_aod_leave_light.png"));
+                choices.add(new Choice(2,"Moon & Star","alive_photo_wallpaper_aod_moon_and_star.png"));
+                choices.add(new Choice(3,"Light Start","alive_photo_wallpaper_aod_light_start.png"));
+                choices.add(new Choice(4,"Mountain","alive_photo_wallpaper_aod_mountain.png"));
+                choices.add(new Choice(5,"Galaxy","alive_photo_wallpaper_aod_galaxy.png"));
+                choices.add(new Choice(101,"Full-screen AOD","alive_photo_wallpaper_aod_fullscreen.png"));
             }else if(mode==1){
-                choices.add(new Choice(0,"无","alive_photo_wallpaper_lockscreen_source.png"));
-                choices.add(new Choice(1,"长虹","alive_photo_wallpaper_lockscreen_straight_line.png"));
-                choices.add(new Choice(2,"波浪","alive_photo_wallpaper_lockscreen_curve.png"));
-                choices.add(new Choice(3,"雾花","alive_photo_wallpaper_lockscreen_frosted_glass.png"));
+                choices.add(new Choice(0,"None","alive_photo_wallpaper_lockscreen_source.png"));
+                choices.add(new Choice(1,"Reeded","alive_photo_wallpaper_lockscreen_straight_line.png"));
+                choices.add(new Choice(2,"Wave","alive_photo_wallpaper_lockscreen_curve.png"));
+                choices.add(new Choice(3,"Frosted","alive_photo_wallpaper_lockscreen_frosted_glass.png"));
             }else{
-                choices.add(new Choice(6,"无","alive_photo_wallpaper_lockscreen_source.png"));
-                choices.add(new Choice(7,"长虹","alive_photo_wallpaper_lockscreen_straight_line.png"));
-                choices.add(new Choice(8,"波浪","alive_photo_wallpaper_lockscreen_curve.png"));
-                choices.add(new Choice(9,"雾花","alive_photo_wallpaper_lockscreen_frosted_glass.png"));
+                choices.add(new Choice(6,"None","alive_photo_wallpaper_lockscreen_source.png"));
+                choices.add(new Choice(7,"Reeded","alive_photo_wallpaper_lockscreen_straight_line.png"));
+                choices.add(new Choice(8,"Wave","alive_photo_wallpaper_lockscreen_curve.png"));
+                choices.add(new Choice(9,"Frosted","alive_photo_wallpaper_lockscreen_frosted_glass.png"));
             }
             adapter.notifyDataSetChanged();
         }
@@ -341,7 +341,7 @@ final class OfficialEditor implements AutoCloseable {
             int selected=panel.aod?options.aod:mode==1?options.lock:options.home;
             view.setSelected(choice.value>=0&&choice.value==selected&&options.cosmic==0);
             view.setEnabled(!busy);view.setAlpha(busy?.5f:1);view.setFocusable(true);
-            view.setContentDescription(choice.title+(view.isSelected()?"，已选择":""));
+            view.setContentDescription(choice.title+(view.isSelected()?", selected":""));
             TextView label=(TextView)ui.find(view,"tv_label");label.setText(choice.title);label.setTextColor(-1);
             if(panel.aod)ui.find(view,"iv_arrow_right").setVisibility(choice.value<0?View.VISIBLE:View.GONE);
             ImageView image=(ImageView)ui.find(view,"iv_preview");

@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class VivoSceneProbe extends Instrumentation {
     public static final class ProbeActivity extends android.app.Activity {
         @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            android.widget.TextView label=new android.widget.TextView(this);label.setText("OpenAlive 渲染校验中");label.setGravity(17);label.setTextSize(22);setContentView(label);}
+            android.widget.TextView label=new android.widget.TextView(this);label.setText("OpenAlive render check running");label.setGravity(17);label.setTextSize(22);setContentView(label);}
     }
     static final int W=360,H=800;
     final StringBuilder report=new StringBuilder();
@@ -437,24 +437,24 @@ public final class VivoSceneProbe extends Instrumentation {
         VivoSlotCropEditor[] holder=new VivoSlotCropEditor[1];VivoOptions.Slot[] saved=new VivoOptions.Slot[1];
         VivoOptions.Slot initial=new VivoOptions.Slot();initial.zoom=1.4f;initial.x=.55f;
         main(()->{Bitmap photo=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(photo);Paint p=new Paint();p.setColor(Color.RED);canvas.drawRect(0,0,320,240,p);p.setColor(Color.GREEN);canvas.drawRect(320,0,640,240,p);p.setColor(Color.BLUE);canvas.drawRect(0,240,320,480,p);p.setColor(Color.YELLOW);canvas.drawRect(320,240,640,480,p);
-            holder[0]=new VivoSlotCropEditor(activity,"光栅图片/视频1",photo,initial,true,slot->saved[0]=slot);
+            holder[0]=new VivoSlotCropEditor(activity,"Lenticular image/video 1",photo,initial,true,slot->saved[0]=slot);
         });SystemClock.sleep(250);
         main(()->{
             android.app.Dialog dialog=(android.app.Dialog)api.get(holder[0],"dialog");android.view.View root=dialog.getWindow().getDecorView();
-            button(root,"旋转 90°").performClick();Bitmap rotated=(Bitmap)api.get(holder[0],"rotated");
+            button(root,"Rotate 90°").performClick();Bitmap rotated=(Bitmap)api.get(holder[0],"rotated");
             check(rotated.getWidth()==480&&rotated.getHeight()==640&&rotated.getPixel(120,160)==Color.BLUE,"Crop UI rotates incorrectly");
             android.view.View view=(android.view.View)api.get(holder[0],"view");PhotoViewport viewport=(PhotoViewport)api.get(holder[0],"viewport");viewport.scale(2,.5f,.5f);
             float before=viewport.centerX(),x=view.getWidth()/2f,y=view.getHeight()/2f;
             for(int action:new int[]{0,2,1}){android.view.MotionEvent event=android.view.MotionEvent.obtain(0,10,action,action==0?x:x+60,y,0);view.dispatchTouchEvent(event);event.recycle();}
             check(viewport.centerX()<before,"Crop drag did not move current material");
-            android.view.View done=button(root,"保存");int[] location=new int[2];done.getLocationOnScreen(location);int nav=done.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+            android.view.View done=button(root,"Save");int[] location=new int[2];done.getLocationOnScreen(location);int nav=done.getRootWindowInsets().getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
             check(location[1]+done.getHeight()<=activity.getResources().getDisplayMetrics().heightPixels-nav,"Crop toolbar overlaps navigation bar");
         });
         Bitmap shot=getUiAutomation().takeScreenshot();try(OutputStream out=getContext().openFileOutput("slot-editor.png",0)){shot.compress(Bitmap.CompressFormat.PNG,100,out);}shot.recycle();
-        main(()->button(((android.app.Dialog)api.get(holder[0],"dialog")).getWindow().getDecorView(),"保存").performClick());
+        main(()->button(((android.app.Dialog)api.get(holder[0],"dialog")).getWindow().getDecorView(),"Save").performClick());
         check(saved[0]!=null&&saved[0].rotation==1&&saved[0].zoom==2&&initial.rotation==0&&initial.zoom==1.4f,"Crop save mutated initial values or lost rotation/zoom");
-        main(()->{Bitmap photo=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);holder[0]=new VivoSlotCropEditor(activity,"封面图片/视频",photo,initial,false,slot->{throw new AssertionError("Cancel unexpectedly saved crop");});
-            android.view.View root=((android.app.Dialog)api.get(holder[0],"dialog")).getWindow().getDecorView();button(root,"旋转 90°").performClick();button(root,"取消").performClick();
+        main(()->{Bitmap photo=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);holder[0]=new VivoSlotCropEditor(activity,"Cover image/video",photo,initial,false,slot->{throw new AssertionError("Cancel unexpectedly saved crop");});
+            android.view.View root=((android.app.Dialog)api.get(holder[0],"dialog")).getWindow().getDecorView();button(root,"Rotate 90°").performClick();button(root,"Cancel").performClick();
         });
         report.append("Actual slot editor: rotation, drag, zoom, save/cancel isolation and toolbar insets OK\n");
     }

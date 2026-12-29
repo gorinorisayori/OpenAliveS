@@ -66,7 +66,7 @@ def main():
     for name in ['shader/bubble/bubble_vertex.glsl','shader/bubble/bubble_frag.glsl','soundviz/disk.vert','soundviz/disk.frag']:
         data=(args.decoded/'assets'/name).read_bytes();target=dest/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
         hashes['assets/'+name]=hashlib.sha256(data).hexdigest()
-    (out/'source.json').write_text(json.dumps(dict(source='魅族22 FlymeOS / AliveWallPaper.apk',assets=hashes),ensure_ascii=False,indent=2)+'\n',encoding='utf8',newline='\n')
+    (out/'source.json').write_text(json.dumps(dict(source='Meizu 22 FlymeOS / AliveWallPaper.apk',assets=hashes),ensure_ascii=False,indent=2)+'\n',encoding='utf8',newline='\n')
     (dest/'cosmic/catalog.json').write_text(json.dumps(catalog,ensure_ascii=False,indent=2)+'\n',encoding='utf8',newline='\n')
     print('Imported five Bubble presets and original shaders')
 if __name__=='__main__':main()

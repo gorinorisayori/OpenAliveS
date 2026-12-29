@@ -52,8 +52,8 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             showScene();
         }catch(Exception e){
             android.util.Log.e("AliveClean","Official editor initialization failed",e);
-            new android.app.AlertDialog.Builder(this).setTitle("编辑页面无法打开").setMessage(e.toString())
-                .setPositiveButton("关闭",(dialog,which)->finish()).setOnCancelListener(dialog->finish()).show();
+            new android.app.AlertDialog.Builder(this).setTitle("Could not open the editor").setMessage(e.toString())
+                .setPositiveButton("Close",(dialog,which)->finish()).setOnCancelListener(dialog->finish()).show();
         }
     }
 
@@ -64,18 +64,18 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     private void choosePhoto(){
         SceneOptions chosen=new SceneOptions(draft);
         importTarget=chosen.pairedFrame()?(mode==0?2:0):(mode==2?1:0);
-        String title=chosen.pairedFrame()?(mode==0?"相框照片":"锁屏与桌面照片"):mode==2?"桌面照片":"照片";
+        String title=chosen.pairedFrame()?(mode==0?"Frame photo":"Lock & home photo"):mode==2?"Home photo":"Photo";
         if(chosen.cosmic!=0){startActivity(new Intent(this,DynamicLibraryActivity.class));return;}
-        editor.dialogs.choices(title,new String[]{"魅族静态壁纸","自选照片"},(dialog,which)->{
+        editor.dialogs.choices(title,new String[]{"Meizu static wallpapers","Choose a photo"},(dialog,which)->{
                 if(which==0)WallpaperLibrary.show(this,editor.dialogs,asset->importImage(()->getAssets().open(asset)));
-                else editor.dialogs.choices("选择照片来源",PhotoSources.LABELS,(sourceDialog,source)->openPhotoSource(source)).show();
+                else editor.dialogs.choices("Choose a photo source",PhotoSources.LABELS,(sourceDialog,source)->openPhotoSource(source)).show();
             }).show();
     }
     private void openPhotoSource(int source){
         Intent intent=PhotoSources.intent(this,source);
-        if(intent==null){toast(source==PhotoSources.OPPO?"未找到可用的 OPPO 相册，请选择其他来源":"此照片来源不可用，请选择其他来源");return;}
+        if(intent==null){toast(source==PhotoSources.OPPO?"OPPO Gallery was not found; choose another source":"This photo source is unavailable; choose another one");return;}
         try{startActivityForResult(intent,10);}
-        catch(ActivityNotFoundException|SecurityException e){android.util.Log.e("AliveClean","Photo source unavailable",e);toast("无法打开"+PhotoSources.LABELS[source]+"，请选择其他来源");}
+        catch(ActivityNotFoundException|SecurityException e){android.util.Log.e("AliveClean","Photo source unavailable",e);toast("Could not open "+PhotoSources.LABELS[source]+"; choose another source");}
     }
 
     private void applyDraft() {
@@ -87,7 +87,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             previousLockId=manager.getWallpaperId(WallpaperManager.FLAG_LOCK);
             awaitingApply=true;
             pickerResultReliable=WallpaperPicker.open(this,new ComponentName(this,CleanWallpaper.class),20);
-        }catch(RuntimeException e){awaitingApply=false;android.util.Log.e("AliveClean","Wallpaper picker failed",e);toast("无法打开壁纸应用页面："+e.getMessage());}
+        }catch(RuntimeException e){awaitingApply=false;android.util.Log.e("AliveClean","Wallpaper picker failed",e);toast("Could not open the wallpaper apply page: "+e.getMessage());}
     }
 
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
@@ -102,9 +102,9 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             if(chosen.aod>=0){
                 prepareAod();
                 if(chosen.aod==1&&!SceneChannel.hasClockHost())
-                    toast("壁纸已应用，息屏时钟正在连接");
-            }else toast("壁纸已应用");
-        }else toast("设置保存失败，请重试");
+                    toast("Wallpaper applied; the AOD clock is connecting");
+            }else toast("Wallpaper applied");
+        }else toast("Could not save the settings; try again");
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
@@ -125,34 +125,34 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             if(WallpaperPicker.applied(manager,new ComponentName(this,CleanWallpaper.class),result,
                     pickerResultReliable,previousWallpaperId,previousLockId)){
                 commitDraft();
-            }else if(result==RESULT_OK)toast("系统未切换到此壁纸，应用没有成功");
-            else toast("未应用，已保留编辑内容");
+            }else if(result==RESULT_OK)toast("The system did not switch to this wallpaper; it was not applied");
+            else toast("Not applied; your edits were kept");
             return;
         }
         if(request!=10||result!=RESULT_OK||data==null||importing)return;
         android.net.Uri returned=data.getData();
         if(returned==null&&data.getClipData()!=null&&data.getClipData().getItemCount()==1)returned=data.getClipData().getItemAt(0).getUri();
-        if(returned==null){toast("照片来源没有返回可读取的图片");return;}
+        if(returned==null){toast("The photo source did not return a readable image");return;}
         final android.net.Uri uri=returned;importImage(()->getContentResolver().openInputStream(uri),true);
     }
 
     interface ImageInput { InputStream open() throws IOException; }
     private void prepareAod(){
-        importBusy(true);toast("壁纸已应用，正在配置息屏模式");
+        importBusy(true);toast("Wallpaper applied; setting up AOD mode");
         new Thread(()->{
             String result;boolean success;
             try{result=RootBridge.prepareAod(this);success=true;}
-            catch(Exception e){android.util.Log.e("AliveClean","AOD setup failed",e);result="壁纸已应用，息屏配置未完成。\n\n"+e.getMessage();success=false;}
+            catch(Exception e){android.util.Log.e("AliveClean","AOD setup failed",e);result="Wallpaper applied, but AOD setup did not finish.\n\n"+e.getMessage();success=false;}
             final String message=result;
             final boolean ok=success;
             getSharedPreferences("integration_diagnostics",0).edit().putBoolean("success",ok).putString("message",message).apply();
             runOnUiThread(()->{if(!isDestroyed()){
                 importBusy(false);
                 if(ok){{if(Diagnostics.TRACE)android.util.Log.i("AliveClean","AOD setup verified");}toast(message);}
-                else new android.app.AlertDialog.Builder(this,R.style.Theme_Clean_Dialog).setTitle("息屏配置未完成").setMessage(message)
-                    .setPositiveButton("重试",(dialog,which)->prepareAod())
-                    .setNeutralButton("复制详情",(dialog,which)->{getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("OpenAlive",message));toast("已复制错误详情");})
-                    .setNegativeButton("关闭",null).show();
+                else new android.app.AlertDialog.Builder(this,R.style.Theme_Clean_Dialog).setTitle("AOD setup did not finish").setMessage(message)
+                    .setPositiveButton("Retry",(dialog,which)->prepareAod())
+                    .setNeutralButton("Copy details",(dialog,which)->{getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("OpenAlive",message));toast("Error details copied");})
+                    .setNegativeButton("Close",null).show();
             }});
         },"AliveApply").start();
     }
@@ -168,9 +168,9 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             try{
                 image=File.createTempFile("photo-",".image",getFilesDir());
                 try(InputStream in=source.open();OutputStream out=new FileOutputStream(image)){
-                    if(in==null)throw new IOException("无法读取照片");
+                    if(in==null)throw new IOException("Could not read the photo");
                     byte[] buffer=new byte[65536];long total=0;
-                    for(int n;(n=in.read(buffer))!=-1;){total+=n;if(total>100L*1024*1024)throw new IOException("照片不能超过 100 MB");out.write(buffer,0,n);}
+                    for(int n;(n=in.read(buffer))!=-1;){total+=n;if(total>100L*1024*1024)throw new IOException("The photo must not exceed 100 MB");out.write(buffer,0,n);}
                 }
                 Bitmap probe=ImageDecoder.decodeBitmap(ImageDecoder.createSource(image),(decoder,info,input)->{
                     int w=info.getSize().getWidth(),h=info.getSize().getHeight();
@@ -191,13 +191,13 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 });
             }catch(Exception e){
                 if(image!=null)image.delete();
-                runOnUiThread(()->{if(!isDestroyed()){importBusy(false);toast("导入失败："+e.getMessage());}});
+                runOnUiThread(()->{if(!isDestroyed()){importBusy(false);toast("Import failed: "+e.getMessage());}});
             }
         },"PhotoImport").start();
     }
 
     private void openFrameCrop(String name,boolean newPhoto){
-        if(!new File(getFilesDir(),name).isFile()){toast("请先选择相框照片");return;}
+        if(!new File(getFilesDir(),name).isFile()){toast("Choose a frame photo first");return;}
         startActivityForResult(new Intent(this,FrameCropActivity.class).putExtra("photo",name).putExtra("new_photo",newPhoto),30);
     }
     private void loadPhotoExample(){
@@ -212,9 +212,9 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                     draft.edit().putInt("aod",1).putBoolean("frame_pair",true).putString("frame_photo",selectedFrame.getName())
                         .putInt("cosmic",0).putString("photo",selectedBackground.getName()).putFloat("frame_x",.5f).putFloat("frame_y",.5f)
                         .putFloat("frame_size",1).putFloat("frame_angle",0).apply();
-                    importBusy(false);showScene();toast("示例已载入，两处照片均可自行更换");
+                    importBusy(false);showScene();toast("Example loaded; you can replace both photos");
                 });
-            }catch(Exception e){if(frame!=null)frame.delete();if(background!=null)background.delete();runOnUiThread(()->{if(!isDestroyed()){importBusy(false);toast("示例载入失败："+e.getMessage());}});}
+            }catch(Exception e){if(frame!=null)frame.delete();if(background!=null)background.delete();runOnUiThread(()->{if(!isDestroyed()){importBusy(false);toast("Could not load the example: "+e.getMessage());}});}
         },"PhotoExample").start();
     }
     private File copyExample(String asset)throws IOException{

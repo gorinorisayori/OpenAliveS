@@ -28,9 +28,9 @@ final class HomeActivationStatus {
         this.activity=activity;
         LinearLayout row=new LinearLayout(activity);row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(24),dp(6),dp(24),dp(10));
-        moduleLabel=indicator(row,ui,moduleDot,"LSP 检测中");
+        moduleLabel=indicator(row,ui,moduleDot,"LSPosed: checking");
         View gap=new View(activity);row.addView(gap,new LinearLayout.LayoutParams(dp(22),1));
-        rootLabel=indicator(row,ui,rootDot,"ROOT 检测中");
+        rootLabel=indicator(row,ui,rootDot,"Root: checking");
         row.setOnClickListener(v->start(true));
         screen.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -93,11 +93,11 @@ final class HomeActivationStatus {
         if(!started||closed)return;
         boolean modulePending=!moduleKnown||(!module&&SystemClock.uptimeMillis()<moduleDeadline);
         moduleDot.setColor(modulePending?0xff95999f:module?0xff35ba79:0xffee5c5c);
-        moduleLabel.setText(modulePending?"LSP 检测中":module?"LSP 已激活":"LSP 未激活");
+        moduleLabel.setText(modulePending?"LSPosed: checking":module?"LSPosed: active":"LSPosed: inactive");
         boolean granted=root==RootAuthorization.Status.GRANTED;
         rootDot.setColor(root==null?0xff95999f:granted?0xff35ba79:0xffee5c5c);
-        rootLabel.setText(root==null?"ROOT 检测中":granted?"ROOT 已授权":"ROOT 未授权");
-        rootLabel.setContentDescription(root==null?"ROOT 检测中":root.text);
+        rootLabel.setText(root==null?"Root: checking":granted?"Root: granted":"Root: not granted");
+        rootLabel.setContentDescription(root==null?"Root: checking":root.text);
     }
 
     private int dp(int value){return Math.round(value*activity.getResources().getDisplayMetrics().density);}

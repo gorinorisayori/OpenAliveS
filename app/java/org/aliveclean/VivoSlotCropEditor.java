@@ -21,14 +21,14 @@ final class VivoSlotCropEditor implements AutoCloseable {
         LinearLayout body=new LinearLayout(activity);body.setOrientation(1);body.setBackgroundColor(Color.BLACK);
         VivoUi.fitSystemBars(body);
         TextView heading=text(activity,title,18);body.addView(heading,new LinearLayout.LayoutParams(-1,dp(activity,52)));
-        TextView hint=text(activity,video?"拖动或双指缩放 · 视频首帧预览，编辑应用于整段视频":"拖动或双指缩放，调整当前图片",13);
+        TextView hint=text(activity,video?"Drag or pinch · first frame shown; edits apply to the whole video":"Drag or pinch to adjust this image",13);
         body.addView(hint,new LinearLayout.LayoutParams(-1,dp(activity,42)));
         view=new CropView(activity);body.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout buttons=new LinearLayout(activity);body.addView(buttons,new LinearLayout.LayoutParams(-1,dp(activity,60)));
-        action(buttons,"取消",()->dialog.dismiss());
-        action(buttons,"复位",()->{slot.rotation=0;rebuild();viewport.reset();view.invalidate();});
-        action(buttons,"旋转 90°",()->{slot.rotation=(slot.rotation+1)%4;rebuild();viewport.reset();view.invalidate();});
-        action(buttons,"保存",()->{slot.x=viewport.centerX();slot.y=viewport.centerY();slot.zoom=viewport.zoom();saved.save(slot.copy());dialog.dismiss();});
+        action(buttons,"Cancel",()->dialog.dismiss());
+        action(buttons,"Reset",()->{slot.rotation=0;rebuild();viewport.reset();view.invalidate();});
+        action(buttons,"Rotate 90°",()->{slot.rotation=(slot.rotation+1)%4;rebuild();viewport.reset();view.invalidate();});
+        action(buttons,"Save",()->{slot.x=viewport.centerX();slot.y=viewport.centerY();slot.zoom=viewport.zoom();saved.save(slot.copy());dialog.dismiss();});
         dialog.setContentView(body);dialog.setOnDismissListener(d->release());dialog.show();
         dialog.getWindow().setLayout(-1,-1);dialog.getWindow().setStatusBarColor(Color.BLACK);dialog.getWindow().setNavigationBarColor(Color.BLACK);
     }
@@ -41,7 +41,7 @@ final class VivoSlotCropEditor implements AutoCloseable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         private final ScaleGestureDetector scale;
         private float lastX,lastY;private boolean drag;
-        CropView(Activity a){super(a);setContentDescription("当前素材裁切预览");
+        CropView(Activity a){super(a);setContentDescription("Crop preview for this item");
             scale=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
                 @Override public boolean onScale(ScaleGestureDetector d){
                     if(frame.isEmpty())return false;

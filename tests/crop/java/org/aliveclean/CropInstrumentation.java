@@ -127,9 +127,9 @@ public final class CropInstrumentation extends Instrumentation {
                 }
                 if(host.notificationTop()<=content.getY()+content.getHeight())throw new AssertionError("Notifications overlap AOD content");checks++;
                 Calendar reference=Calendar.getInstance(TimeZone.getTimeZone("Asia/Shanghai"));reference.clear();reference.set(2026,Calendar.SEPTEMBER,8,12,0);
-                if(!AodCalendar.lunar(reference.getTimeInMillis(),"Asia/Shanghai").equals("丙午年七月廿七"))throw new AssertionError("Lunar reference mismatch");checks++;
+                if(!AodCalendar.lunar(reference.getTimeInMillis(),"Asia/Shanghai").equals("Bing-Wu year · month 7, day 27"))throw new AssertionError("Lunar reference mismatch");checks++;
                 reference.set(2026,Calendar.FEBRUARY,17,12,0);
-                if(!AodCalendar.lunar(reference.getTimeInMillis(),"Asia/Shanghai").equals("丙午年正月初一"))throw new AssertionError("Lunar new year mismatch");checks++;
+                if(!AodCalendar.lunar(reference.getTimeInMillis(),"Asia/Shanghai").equals("Bing-Wu year · month 1, day 1"))throw new AssertionError("Lunar new year mismatch");checks++;
                 Calendar now=Calendar.getInstance();now.clear();now.set(2026,Calendar.SEPTEMBER,21,23,59);
                 host.tick(now.getTimeInMillis());String before=clock.getContentDescription().toString();
                 now.add(Calendar.MINUTE,1);host.tick(now.getTimeInMillis());String after=clock.getContentDescription().toString();

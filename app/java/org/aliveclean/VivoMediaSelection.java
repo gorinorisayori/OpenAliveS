@@ -25,13 +25,13 @@ final class VivoMediaSelection {
     }
     void importUris(VivoEngineRuntime runtime,int kind,List<Uri> uris)throws Exception{
         if(kind==BATCH_IMAGES){
-            if(uris.isEmpty()||uris.size()>3)throw new IOException("请选择 1 至 3 张图片，依次放入封面、光栅1、光栅2");
+            if(uris.isEmpty()||uris.size()>3)throw new IOException("Choose 1 to 3 images for cover, lenticular 1 and lenticular 2, in order");
             for(int i=0;i<uris.size();i++)importSlot(runtime,i,false,Collections.singletonList(uris.get(i)));
             clearLegacyVideo();return;
         }
         if(isSlot(kind)){importSlot(runtime,slotIndex(kind),kind>=SLOT_VIDEO,uris);return;}
         int maximum=kind==ALBUM||kind==ALBUM_VIDEO?2:1;
-        if(uris.isEmpty()||uris.size()>maximum)throw new IOException(kind==ALBUM?"请选择 1 至 2 张光栅图片（加上封面共 2 至 3 张）":"请选择一个素材");
+        if(uris.isEmpty()||uris.size()>maximum)throw new IOException(kind==ALBUM?"Choose 1 or 2 lenticular images (2 or 3 with the cover)":"Choose one item");
         if(kind==VIDEO){ensureRasterPhotos(runtime);video(uris.get(0));for(int i=1;i<result.rasterVideos.size();i++)result.rasterVideos.set(i,"");return;}
         if(kind==COVER_VIDEO||kind==ALBUM_VIDEO){
             ensureRasterPhotos(runtime);
@@ -73,7 +73,7 @@ final class VivoMediaSelection {
         result.x=result.y=.5f;result.zoom=1;
     }
     private void importSlot(VivoEngineRuntime runtime,int index,boolean movie,List<Uri> uris)throws Exception{
-        if(result.family!=VivoOptions.RASTER||uris.size()!=1)throw new IOException("每个位置请选择一个图片或视频");
+        if(result.family!=VivoOptions.RASTER||uris.size()!=1)throw new IOException("Choose one image or video per position");
         ensureRasterPhotos(runtime);
         // Old two-image drafts gain a third default only when that position is edited.
         while(result.photos.size()<=index){
@@ -105,9 +105,9 @@ final class VivoMediaSelection {
         }
     }
     void swapSlots(VivoEngineRuntime runtime,int a,int b)throws IOException{
-        if(a<0||a>2||b<0||b>2||!result.video.isEmpty())throw new IOException("当前模式无法交换位置");
+        if(a<0||a>2||b<0||b>2||!result.video.isEmpty())throw new IOException("Positions cannot be swapped in this mode");
         ensureRasterPhotos(runtime);
-        if(a>=result.photos.size()||b>=result.photos.size())throw new IOException("请先添加该位置的素材");
+        if(a>=result.photos.size()||b>=result.photos.size())throw new IOException("Add media to this position first");
         Collections.swap(result.photos,a,b);Collections.swap(result.rasterVideos,a,b);
         VivoOptions.Slot slot=result.slots[a];result.slots[a]=result.slots[b];result.slots[b]=slot;
     }
@@ -120,24 +120,24 @@ final class VivoMediaSelection {
     private String write(Bitmap bitmap)throws IOException{
         String name="vivo-"+UUID.randomUUID()+".png";created.add(name);
         try(FileOutputStream out=context.openFileOutput(name,0)){
-            if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("照片编码失败");
+            if(!bitmap.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Could not encode the photo");
         }
         return name;
     }
     private void video(Uri uri)throws Exception{
         String name="vivo-"+UUID.randomUUID()+".mp4";created.add(name);
         try(InputStream in=context.getContentResolver().openInputStream(uri);OutputStream out=context.openFileOutput(name,0)){
-            if(in==null)throw new IOException("无法读取视频");
+            if(in==null)throw new IOException("Could not read the video");
             byte[] buffer=new byte[65536];long total=0;
-            for(int n;(n=in.read(buffer))!=-1;){total+=n;if(total>512L*1024*1024)throw new IOException("请选择小于 512 MB 的视频");out.write(buffer,0,n);}
+            for(int n;(n=in.read(buffer))!=-1;){total+=n;if(total>512L*1024*1024)throw new IOException("Choose a video smaller than 512 MB");out.write(buffer,0,n);}
         }
         MediaMetadataRetriever media=new MediaMetadataRetriever();
         try{
             media.setDataSource(new File(context.getFilesDir(),name).getPath());
             long duration=Long.parseLong(media.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
-            if(duration<=0)throw new IOException("视频时长无效");
+            if(duration<=0)throw new IOException("Invalid video length");
             Bitmap first=media.getFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-            if(first==null)throw new IOException("无法解码视频封面");
+            if(first==null)throw new IOException("Could not decode the video cover");
             try{
                 if(result.photos.isEmpty()){result.photos.add(write(first));}
                 result.videoFirstFrame=write(first);

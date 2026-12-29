@@ -1,7 +1,7 @@
 """Import the Flyme 9 Cosmic wallpapers that are missing from our library.
 
-The Flyme 9 public-component APK ships four Cosmic variants (园蓝 / 梅洛 / 金杏 /
-青提) whose shader configs are structurally identical to the ones we already
+The Flyme 9 public-component APK ships four Cosmic variants (Garden Blue / Merlot /
+Golden Apricot / Green Grape) whose shader configs are structurally identical to the ones we already
 render, but whose palettes are different resources. They must not overwrite the
 existing variants that happen to share the same numbers, so they are registered
 under fresh catalogue IDs.
@@ -19,17 +19,17 @@ DEST = ROOT / 'app/assets/cosmic'
 # The four Flyme 9 entries, in the order they appear in the original APK, with
 # the fresh IDs we assign them. Existing plain variants occupy 1,3,4,6..15.
 ENTRIES = [
-    dict(source=1, id=16, name='园蓝', thumbnail='mz_wallpaper_cosmic.webp'),
-    dict(source=2, id=17, name='梅洛', thumbnail='mz_wallpaper_cosmic_v2.webp'),
-    dict(source=3, id=18, name='金杏', thumbnail='mz_wallpaper_cosmic_v3.webp'),
-    dict(source=4, id=19, name='青提', thumbnail='mz_wallpaper_cosmic_v4.webp'),
+    dict(source=1, id=16, name='Garden Blue', thumbnail='mz_wallpaper_cosmic.webp'),
+    dict(source=2, id=17, name='Merlot', thumbnail='mz_wallpaper_cosmic_v2.webp'),
+    dict(source=3, id=18, name='Golden Apricot', thumbnail='mz_wallpaper_cosmic_v3.webp'),
+    dict(source=4, id=19, name='Green Grape', thumbnail='mz_wallpaper_cosmic_v4.webp'),
 ]
 SCENES = ('aod', 'keyguard', 'unlock')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path, help='Decoded Flyme 9 系统公共组件 APK directory')
+    parser.add_argument('source', type=Path, help='Decoded Flyme 9 public system component APK directory')
     args = parser.parse_args()
     source = args.source.resolve()
 
@@ -71,8 +71,8 @@ def main():
     (DEST / 'catalog.json').write_text(
         json.dumps(catalogue, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (DEST / 'flyme9-source.json').write_text(json.dumps(dict(
-        source='Flyme 9 系统公共组件 1.8.15 / com.meizu.flyme.sdkstage',
-        note='Cosmic variants 园蓝/梅洛/金杏/青提, registered as fresh catalogue IDs',
+        source='Flyme 9 public system component 1.8.15 / com.meizu.flyme.sdkstage',
+        note='Cosmic variants Garden Blue/Merlot/Golden Apricot/Green Grape, registered as fresh catalogue IDs',
         assets=hashes), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'Imported {len(ENTRIES)} Cosmic variants; catalogue now {len(catalogue)} entries')
 

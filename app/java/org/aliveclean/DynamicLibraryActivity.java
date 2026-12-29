@@ -20,7 +20,7 @@ public final class DynamicLibraryActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         try{
-            ui=new SettingsUi(this);LinearLayout screen=SettingsScreen.create(this,ui,"动态壁纸");
+            ui=new SettingsUi(this);LinearLayout screen=SettingsScreen.create(this,ui,"Live wallpapers");
             JSONArray catalogue=new JSONArray(AssetGl.text(getAssets(),"cosmic/catalog.json"));
             for(int i=0;i<catalogue.length();i++){
                 JSONObject item=catalogue.getJSONObject(i);Entry entry=new Entry();entry.id=item.getInt("id");entry.name=item.getString("name");entry.thumbnail=item.getString("thumbnail");entries.add(entry);

@@ -29,7 +29,7 @@ final class NativeVivoClockStyles {
             key=json.getString("style_id");id=PREFIX+key;group=Integer.parseInt(json.getString("style_group").substring(1));grid=key.substring(key.indexOf('-')+1);
             JSONObject f=json.getJSONObject("default_font");font=f.getString("font_path").substring("/system/fonts/".length());weight=f.getInt("font_weight");
             primary=json.optBoolean("group_default_style");
-            String[] names={"","经典横排","左侧横排","经典纵排","镂刻横排","镂刻细横排","镂刻纵排","舒展数字","舒展纵排","分列数字","丝绸方阵","丝绸纵列","方形数字"};
+            String[] names={"","Classic horizontal","Left horizontal","Classic vertical","Engraved horizontal","Engraved thin","Engraved vertical","Stretched digits","Stretched vertical","Split digits","Silk grid","Silk column","Square digits"};
             title="Vivo · "+names[group]+" "+grid;
         }
     }
