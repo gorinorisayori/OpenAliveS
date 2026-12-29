@@ -10,7 +10,8 @@ import org.json.*;
 final class BubbleMotion implements WallpaperMotion {
     static final int STRIDE=36,SIZE=STRIDE*3+52;
     final float[] values=new float[SIZE],from=new float[SIZE];
-    private final float[][] states=new float[3][SIZE];
+    private final float[][] original=new float[3][SIZE];
+    private float[][] states=original;
     private final int[][] duration=new int[3][3],delay=new int[3][3];
     private final Interpolator[][] curves=new Interpolator[3][3];
     private final Interpolator smooth=t->(float)(.5-.5*Math.cos(Math.PI*t));
@@ -24,7 +25,7 @@ final class BubbleMotion implements WallpaperMotion {
     BubbleMotion(AssetManager assets,int variant,boolean dark,int scene,boolean keepLock)throws IOException {
         this.keepLock=keepLock;
         try {
-            JSONArray config=new JSONArray(AssetGl.text(assets,"bubble/v"+variant+(dark?"_dark":"")+".json"));
+            JSONArray config=new JSONArray(AssetGl.text(assets,"bubble/v"+(variant==BubblePalette.VARIANT?BubblePalette.LAYOUT:variant)+(dark?"_dark":"")+".json"));
             for(int s=0;s<3;s++){
                 JSONObject entry=config.getJSONObject(s);JSONArray bubbles=entry.getJSONArray("spheres");
                 for(int b=0;b<3;b++){JSONArray data=bubbles.getJSONArray(b);if(data.length()!=STRIDE)throw new JSONException("Bubble preset size");for(int i=0;i<STRIDE;i++)states[s][b*STRIDE+i]=(float)data.getDouble(i);}
@@ -32,6 +33,12 @@ final class BubbleMotion implements WallpaperMotion {
             }
         }catch(JSONException e){throw new IOException("Invalid Bubble configuration",e);}
         mode=keepLock&&scene==2?1:scene;System.arraycopy(states[mode],0,values,0,SIZE);
+    }
+    /** Replaces the preset's colors; positions, sizes and timing are unchanged. */
+    void colors(int bubble,int background){
+        states=BubblePalette.recolor(original,bubble,background);
+        // A running transition keeps its start and simply ends on the new colors.
+        if(!moving)System.arraycopy(states[mode],0,values,0,SIZE);
     }
     public void follow(float x,float y){} // This family has a full composition, not a clock-centered orb.
     public void pause(){last=0;transitionTime.pause();}

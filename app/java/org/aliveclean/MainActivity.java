@@ -16,9 +16,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     private OfficialEditor editor;
     private int mode=1;
     private boolean importing;
-    private boolean awaitingApply;
-    private int previousWallpaperId,previousLockId;
-    private boolean pickerResultReliable;
+    private ApplyCheck applyCheck;
     private int importTarget; // 0 shared/lock photo, 1 independent home, 2 frame photo.
     private Surface previewSurface;
 
@@ -34,7 +32,11 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             if(SceneOptions.supportedCosmic(variant))draft.edit().putInt("cosmic",variant).apply();
             else if(getIntent().getBooleanExtra("photo_editor",false))draft.edit().putInt("cosmic",0).apply();
         }
-        if(state!=null){mode=state.getInt("mode",1);awaitingApply=state.getBoolean("awaitingApply",false);previousWallpaperId=state.getInt("previousWallpaperId",0);previousLockId=state.getInt("previousLockId",0);pickerResultReliable=state.getBoolean("pickerResultReliable",false);importTarget=state.getInt("importTarget",0);}
+        applyCheck=new ApplyCheck(WallpaperManager.getInstance(this),new ComponentName(this,CleanWallpaper.class),new ApplyCheck.Outcome(){
+            @Override public void applied(){commitDraft();}
+            @Override public void unconfirmed(boolean active,String details){ApplyDialog.show(MainActivity.this,active,details,()->commitDraft(),()->{});}
+        });
+        if(state!=null){mode=state.getInt("mode",1);applyCheck.restore(state);importTarget=state.getInt("importTarget",0);}
         renderer=new RenderLoop(this,SceneOptions.DRAFT);
         try{
             editor=new OfficialEditor(this,new OfficialEditor.Actions(){
@@ -47,6 +49,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 @Override public void apply(){applyDraft();}
                 @Override public void keepLock(boolean value){draft.edit().putBoolean("cosmic_keep_lock",value).apply();showScene();}
                 @Override public void continuous(String key,boolean value){draft.edit().putBoolean(key,value).apply();showScene();}
+                @Override public void bubbleColor(String key,int value){draft.edit().putInt(key,value).apply();if(editor!=null)editor.bubbleColors(new SceneOptions(draft));}
                 @Override public void stereoSensitivity(int value){draft.edit().putInt("stereo_sensitivity",value).apply();}
             },this);
             showScene();
@@ -79,15 +82,12 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     }
 
     private void applyDraft() {
-        if(importing||awaitingApply)return;
+        if(importing||applyCheck.busy())return;
         // Even an already-bound home service may not be applied to the lock screen.
         try{
-            WallpaperManager manager=WallpaperManager.getInstance(this);
-            previousWallpaperId=manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM);
-            previousLockId=manager.getWallpaperId(WallpaperManager.FLAG_LOCK);
-            awaitingApply=true;
-            pickerResultReliable=WallpaperPicker.open(this,new ComponentName(this,CleanWallpaper.class),20);
-        }catch(RuntimeException e){awaitingApply=false;android.util.Log.e("AliveClean","Wallpaper picker failed",e);toast("Could not open the wallpaper apply page: "+e.getMessage());}
+            applyCheck.begin();
+            applyCheck.opened(WallpaperPicker.open(this,new ComponentName(this,CleanWallpaper.class),20));
+        }catch(RuntimeException e){applyCheck.cancel();android.util.Log.e("AliveClean","Wallpaper picker failed",e);toast("Could not open the wallpaper apply page: "+e.getMessage());}
     }
 
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
@@ -120,16 +120,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             }
             showScene();return;
         }
-        if(request==20&&awaitingApply){
-            awaitingApply=false;
-            WallpaperManager manager=WallpaperManager.getInstance(this);
-            if(WallpaperPicker.applied(manager,new ComponentName(this,CleanWallpaper.class),result,
-                    pickerResultReliable,previousWallpaperId,previousLockId)){
-                commitDraft();
-            }else if(result==RESULT_OK)toast("The system did not switch to this wallpaper; it was not applied");
-            else toast("Not applied; your edits were kept");
-            return;
-        }
+        if(request==20){applyCheck.returned(result);return;}
         if(request!=10||result!=RESULT_OK||data==null||importing)return;
         android.net.Uri returned=data.getData();
         if(returned==null&&data.getClipData()!=null&&data.getClipData().getItemCount()==1)returned=data.getClipData().getItemAt(0).getUri();
@@ -224,13 +215,13 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             byte[] b=new byte[65536];for(int n;(n=in.read(b))!=-1;)out.write(b,0,n);return file;
         }catch(IOException e){file.delete();throw e;}
     }
-    @Override protected void onSaveInstanceState(Bundle state){state.putInt("mode",mode);state.putInt("importTarget",importTarget);state.putBoolean("awaitingApply",awaitingApply);state.putInt("previousWallpaperId",previousWallpaperId);state.putInt("previousLockId",previousLockId);state.putBoolean("pickerResultReliable",pickerResultReliable);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){state.putInt("mode",mode);state.putInt("importTarget",importTarget);applyCheck.save(state);super.onSaveInstanceState(state);}
     @Override public void onSurfaceTextureAvailable(SurfaceTexture texture,int width,int height){previewSurface=new Surface(texture);renderer.attach(previewSurface,width,height);}
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture,int width,int height){renderer.attach(previewSurface,width,height);}
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture){renderer.detach();if(previewSurface!=null){previewSurface.release();previewSurface=null;}return true;}
     @Override public void onSurfaceTextureUpdated(SurfaceTexture texture){}
-    @Override protected void onResume(){super.onResume();renderer.visible(true);showScene();}
-    @Override protected void onPause(){renderer.visible(false);super.onPause();}
-    @Override protected void onDestroy(){if(editor!=null)editor.close();renderer.close();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();renderer.visible(true);showScene();applyCheck.resume();}
+    @Override protected void onPause(){applyCheck.pause();renderer.visible(false);super.onPause();}
+    @Override protected void onDestroy(){applyCheck.cancel();if(editor!=null)editor.close();renderer.close();super.onDestroy();}
     @Override public void onBackPressed(){if(editor==null||!editor.closePanel())super.onBackPressed();}
 }

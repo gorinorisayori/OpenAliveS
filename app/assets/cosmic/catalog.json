@@ -138,6 +138,12 @@
     "family": "bubble"
   },
   {
+    "id": 206,
+    "name": "Custom Bubbles",
+    "thumbnail": "v206.png",
+    "family": "bubble"
+  },
+  {
     "id": 16,
     "name": "Garden Blue",
     "thumbnail": "v16.png"

@@ -10,6 +10,7 @@ final class SceneOptions {
     final String photo,homePhoto,framePhoto;
     final boolean followLock,framePair,cosmicKeepLock;
     final boolean cosmicContinuousAod,cosmicContinuousHome,sailContinuousAod;
+    final int bubbleColor,bubbleBackground;
     final int stereoSensitivity;
     final boolean stereoAodAnimation;
     final float frameX,frameY,frameSize,frameAngle;
@@ -19,6 +20,8 @@ final class SceneOptions {
         vivo=VivoOptions.parse(prefs.getString("vivo",""));
         int c=prefs.getInt("cosmic",0);cosmic=supportedCosmic(c)?c:0;
         cosmicKeepLock=prefs.getBoolean("cosmic_keep_lock",false);
+        bubbleColor=0xff000000|prefs.getInt("bubble_color",BubblePalette.DEFAULT_BUBBLE);
+        bubbleBackground=0xff000000|prefs.getInt("bubble_background",BubblePalette.DEFAULT_BACKGROUND);
         stereoSensitivity=Math.max(-50,Math.min(50,prefs.getInt("stereo_sensitivity",0)));
         stereoAodAnimation=prefs.getBoolean("stereo_aod_animation",true);
         cosmicContinuousAod=prefs.getBoolean("cosmic_continuous_aod",true);
@@ -43,12 +46,13 @@ final class SceneOptions {
     }
 
     private static float finite(float v,float min,float max,float fallback){return Float.isNaN(v)||Float.isInfinite(v)?fallback:Math.max(min,Math.min(max,v));}
-    static boolean supportedCosmic(int c){return c==1||c==3||c==4||(c>=6&&c<=19)||(c>=101&&c<=105)||(c>=201&&c<=205)||(c>=301&&c<=303)||(c>=401&&c<=403)||(c>=501&&c<=503);}
+    static boolean supportedCosmic(int c){return c==1||c==3||c==4||(c>=6&&c<=19)||(c>=101&&c<=105)||(c>=201&&c<=BubblePalette.VARIANT)||(c>=301&&c<=303)||(c>=401&&c<=403)||(c>=501&&c<=503);}
     boolean pairedFrame(){return aod==1&&framePair;}
 
     boolean save(SharedPreferences target) {
         return target.edit().putString("vivo",vivo==null?"":vivo.json()).putInt("aod",aod).putInt("cosmic",cosmic).putInt("lock",lock)
             .putBoolean("cosmic_keep_lock",cosmicKeepLock)
+            .putInt("bubble_color",bubbleColor).putInt("bubble_background",bubbleBackground)
             .putInt("stereo_sensitivity",stereoSensitivity).putBoolean("stereo_aod_animation",stereoAodAnimation)
             .putBoolean("cosmic_continuous_aod",cosmicContinuousAod)
             .putBoolean("cosmic_continuous_home",cosmicContinuousHome)

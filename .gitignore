@@ -35,6 +35,7 @@ __pycache__/
 !/tools/check_flyme9_extra.py
 !/tools/check_stereo_lifecycle.py
 !/tools/check_wallpaper_picker.py
+!/tools/check_bubble_palette.py
 !/tools/check_wallpaper_picker_device.py
 !/tools/import_cosmic.py
 !/tools/import_flyme9_cosmic.py

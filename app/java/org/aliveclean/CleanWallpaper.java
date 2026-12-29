@@ -10,7 +10,7 @@ public final class CleanWallpaper extends WallpaperService {
     @Override public Engine onCreateEngine(){return new SceneEngine();}
     final class SceneEngine extends Engine implements SceneChannel.Listener {
         RenderLoop renderer;
-        boolean ambient;
+        boolean ambient,counted;
         final SceneState scenesState=new SceneState();
         // Without ColorOS there is no SystemUI bridge; public events decide the scene.
         final StandardScenes standard=Platform.colorOs()?null:new StandardScenes();
@@ -54,7 +54,7 @@ public final class CleanWallpaper extends WallpaperService {
             renderer.visible(false);
             displayManager=getSystemService(android.hardware.display.DisplayManager.class);
             displayManager.registerDisplayListener(displays,new android.os.Handler(android.os.Looper.getMainLooper()));
-            if(!isPreview())SceneChannel.add(this);
+            if(!isPreview()){SceneChannel.add(this);counted=true;ApplyCheck.engineStarted();}
             IntentFilter f=new IntentFilter();f.addAction(Intent.ACTION_SCREEN_ON);f.addAction(Intent.ACTION_SCREEN_OFF);f.addAction(Intent.ACTION_USER_PRESENT);
             f.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
             IntentFilter bridge=new IntentFilter(ColorOsBridge.ACTION);
@@ -165,6 +165,6 @@ public final class CleanWallpaper extends WallpaperService {
             if(renderer!=null&&frame.width()>0&&frame.height()>0)renderer.touch(event.getActionMasked(),event.getX()/frame.width(),event.getY()/frame.height());
         }
         @Override public void onSurfaceDestroyed(SurfaceHolder h){renderer.detach();super.onSurfaceDestroyed(h);}
-        @Override public void onDestroy(){SceneChannel.remove(this);main.removeCallbacks(settle);if(hints!=null)unregisterReceiver(hints);displayManager.unregisterDisplayListener(displays);unregisterReceiver(state);unregisterReceiver(scenes);if(regionObserverRegistered)getContentResolver().unregisterContentObserver(area);if(dimObserverRegistered)getContentResolver().unregisterContentObserver(dimSetting);renderer.close();super.onDestroy();}
+        @Override public void onDestroy(){SceneChannel.remove(this);if(counted){counted=false;ApplyCheck.engineStopped();}main.removeCallbacks(settle);if(hints!=null)unregisterReceiver(hints);displayManager.unregisterDisplayListener(displays);unregisterReceiver(state);unregisterReceiver(scenes);if(regionObserverRegistered)getContentResolver().unregisterContentObserver(area);if(dimObserverRegistered)getContentResolver().unregisterContentObserver(dimSetting);renderer.close();super.onDestroy();}
     }
 }

@@ -23,8 +23,9 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     private FrameLayout root;
     private TextView apply,status;
     private final PhotoViewport crop=new PhotoViewport();
-    private int imageWidth=1080,imageHeight=2400,previousId,previousLockId;
-    private boolean busy,awaitingApply,resumed,pickerResultReliable;
+    private int imageWidth=1080,imageHeight=2400;
+    private boolean busy,resumed;
+    private ApplyCheck applyCheck;
     private final Handler main=new Handler(Looper.getMainLooper());
     private Dialog panel;
     private VivoMaskEditor maskEditor;
@@ -39,7 +40,11 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         getWindow().getDecorView().setSystemUiVisibility(0);
         int family=getIntent().getIntExtra("family",1);if(family<1||family>3)family=1;
         options=VivoOptions.parse(state==null?getSharedPreferences("vivo.editor",0).getString("family."+family,""):state.getString("options"));
-        if(state!=null){awaitingApply=state.getBoolean("awaitingApply",false);previousId=state.getInt("previousId",0);previousLockId=state.getInt("previousLockId",0);pickerResultReliable=state.getBoolean("pickerResultReliable",false);pendingMedia=state.getParcelable("pendingMedia");pendingMediaRequest=state.getInt("pendingMediaRequest");}
+        applyCheck=new ApplyCheck(WallpaperManager.getInstance(this),new ComponentName(this,CleanWallpaper.class),new ApplyCheck.Outcome(){
+            @Override public void applied(){commit();}
+            @Override public void unconfirmed(boolean active,String details){ApplyDialog.show(VivoEditorActivity.this,active,details,()->commit(),()->{});}
+        });
+        if(state!=null){applyCheck.restore(state);pendingMedia=state.getParcelable("pendingMedia");pendingMediaRequest=state.getInt("pendingMediaRequest");}
         if(options==null||options.family!=family)options=new VivoOptions(family);
         new SceneOptions(getSharedPreferences(SceneOptions.APPLIED,0)).save(getSharedPreferences(SceneOptions.DRAFT,0));saveDraft();
         root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
@@ -253,13 +258,11 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         catch(ActivityNotFoundException|SecurityException e){toast("Could not open the gallery; check that it is available");}
     }
     private void applyWallpaper(){
-        if(busy||awaitingApply)return;saveDraft();
+        if(busy||applyCheck.busy())return;saveDraft();
         try{
-            WallpaperManager manager=WallpaperManager.getInstance(this);
-            previousId=manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM);
-            previousLockId=manager.getWallpaperId(WallpaperManager.FLAG_LOCK);awaitingApply=true;
-            pickerResultReliable=WallpaperPicker.open(this,new ComponentName(this,CleanWallpaper.class),20);
-        }catch(RuntimeException e){awaitingApply=false;toast("Could not open the apply page: "+e.getMessage());}
+            applyCheck.begin();
+            applyCheck.opened(WallpaperPicker.open(this,new ComponentName(this,CleanWallpaper.class),20));
+        }catch(RuntimeException e){applyCheck.cancel();toast("Could not open the apply page: "+e.getMessage());}
     }
     private void commit(){
         if(!new SceneOptions(getSharedPreferences(SceneOptions.DRAFT,0)).save(getSharedPreferences(SceneOptions.APPLIED,0))){toast("Could not save; try again");return;}
@@ -270,13 +273,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==20&&awaitingApply){
-            awaitingApply=false;
-            if(WallpaperPicker.applied(WallpaperManager.getInstance(this),new ComponentName(this,CleanWallpaper.class),result,
-                    pickerResultReliable,previousId,previousLockId))commit();
-            else toast("Not applied; your edits were kept");
-            return;
-        }
+        if(request==20){applyCheck.returned(result);return;}
         if(result!=RESULT_OK||data==null||!(request>=10&&request<=15||VivoMediaSelection.isSlot(request)||request==VivoMediaSelection.BATCH_IMAGES)||busy)return;
         if(runtime==null||apply==null){pendingMedia=data;pendingMediaRequest=request;return;}
         ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());else if(data.getData()!=null)uris.add(data.getData());
@@ -310,8 +307,8 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture,int width,int height){if(renderer!=null&&surface!=null)renderer.attach(surface,width,height);configureCrop();}
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture){if(renderer!=null)renderer.detach();if(surface!=null){surface.release();surface=null;}return true;}
     @Override public void onSurfaceTextureUpdated(SurfaceTexture texture){}
-    @Override protected void onResume(){super.onResume();resumed=true;if(renderer!=null)renderer.visible(true);}
-    @Override protected void onPause(){resumed=false;if(renderer!=null)renderer.visible(false);super.onPause();}
-    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("options",options.json());state.putBoolean("awaitingApply",awaitingApply);state.putInt("previousId",previousId);state.putInt("previousLockId",previousLockId);state.putBoolean("pickerResultReliable",pickerResultReliable);if(pendingMedia!=null){state.putParcelable("pendingMedia",pendingMedia);state.putInt("pendingMediaRequest",pendingMediaRequest);}}
-    @Override protected void onDestroy(){main.removeCallbacksAndMessages(null);if(panel!=null)panel.dismiss();if(maskEditor!=null)maskEditor.close();if(slotEditor!=null)slotEditor.close();if(renderer!=null)renderer.close();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();resumed=true;if(renderer!=null)renderer.visible(true);applyCheck.resume();}
+    @Override protected void onPause(){resumed=false;applyCheck.pause();if(renderer!=null)renderer.visible(false);super.onPause();}
+    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("options",options.json());applyCheck.save(state);if(pendingMedia!=null){state.putParcelable("pendingMedia",pendingMedia);state.putInt("pendingMediaRequest",pendingMediaRequest);}}
+    @Override protected void onDestroy(){applyCheck.cancel();main.removeCallbacksAndMessages(null);if(panel!=null)panel.dismiss();if(maskEditor!=null)maskEditor.close();if(slotEditor!=null)slotEditor.close();if(renderer!=null)renderer.close();super.onDestroy();}
 }

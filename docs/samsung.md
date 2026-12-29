@@ -11,6 +11,7 @@ This fork declares `false`. On ColorOS the active module still reports ambient s
 ## How it works without root or LSPosed
 
 - Applying opens the system preview, `CHANGE_LIVE_WALLPAPER`. On the A36 this action resolves to `com.android.wallpaper.livepicker/.LiveWallpaperChange`.
+- After the preview closes, `ApplyCheck` looks for the result for about six seconds while the editor is visible. It accepts a confirmed result, a changed wallpaper ID with this app's component, or a wallpaper engine of this app that keeps running after the preview.
 - The scene follows screen on, screen off and unlock broadcasts, the wallpaper commands `goingtosleep`, `wakingup` and `keyguardgoingaway`, and the keyguard state. `StandardScenes` holds the rules, and `tests/host` checks them.
 - While the screen sleeps, the wallpaper goes to its AOD look, so waking plays the transition to the lock scene. Samsung's own always-on display stays in charge.
 - The app never runs `su` on Samsung, and the ColorOS setup is skipped.
@@ -29,6 +30,7 @@ Set the property to `""` to turn it off again. A failed start of the framework a
 
 ## Not confirmed on a phone
 
+- Why 0.4.44-samsung.1 reported "Not applied" on the A36 after a screen was chosen in the system preview. The cause was not found; the longer check covers a late or missing confirmation, and otherwise shows details to copy.
 - Whether One UI accepts the wallpaper for the lock screen, or only for the home screen.
 - What the AOD shows when the option to show the lock screen wallpaper on it is on.
 - Transition timing, battery use, and the Vivo and Xiaomi renderers on this phone's GPU.
@@ -36,7 +38,7 @@ Set the property to `""` to turn it off again. A failed start of the framework a
 ## Test steps
 
 1. Uninstall the existing OpenAlive (`org.aliveclean`). It has another signing key. Its settings and imported photos are deleted.
-2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.1-arm64-v8a.apk`.
+2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.2-arm64-v8a.apk`.
 3. Keep the module disabled in LSPosed for the first round. Open the app. The status row should read `LSPosed: off (optional)` and `Root: not needed`, without a superuser prompt.
 4. Open **Alive wallpapers**, choose a photo and tap **Apply**. In the system preview choose home and lock screen if it is offered. Note which choices appear.
 5. Go to the home screen. The wallpaper should be there.
@@ -46,7 +48,7 @@ Set the property to `""` to turn it off again. A failed start of the framework a
 9. Turn the AOD option for the lock screen wallpaper on and off, and note what the AOD shows.
 10. Enable the module in LSPosed for System UI, restart System UI and open the app. The row should read `LSPosed: active`. Repeat steps 6 and 7.
 
-If something fails, save a log right after it:
+If applying fails, tap **Copy details** in the message. For other failures, save a log right after it:
 
 ```sh
 adb logcat -d -s AliveClean OpenAliveXiaomi WallpaperManagerService AndroidRuntime LSPosed-Bridge > openalive.txt

@@ -21,7 +21,7 @@ public class XiaomiPreviewActivity extends Activity implements SurfaceHolder.Cal
     private XiaomiUi ui; private XiaomiPacks.Pack pack; private XiaomiPlayer player;
     private View detail; private SurfaceView surface; private Object presenter,progress; private Object[] sceneTypes;
     private int scene,land; private boolean resumed,ready,choosing,busy;
-    private boolean awaitingPicker,pickerResultReliable;private int previousLand,previousWallpaperId,previousLockId;
+    private int previousLand;private ApplyCheck applyCheck;private Bundle pendingCheck;
     private Integer pendingPickerResult;
     private final Handler main=new Handler(Looper.getMainLooper());
     private OfficialHyperOsClockFace clock; private ImageView aodClock;
@@ -42,11 +42,11 @@ public class XiaomiPreviewActivity extends Activity implements SurfaceHolder.Cal
             }
         });
         scene=Math.max(0,Math.min(2,getIntent().getIntExtra("scene",0)));
-        if(state!=null){scene=state.getInt("scene");land=state.getInt("land");choosing=state.getBoolean("choosing");awaitingPicker=state.getBoolean("picker");pickerResultReliable=state.getBoolean("pickerResultReliable",false);previousLand=state.getInt("previousLand");previousWallpaperId=state.getInt("previousId");previousLockId=state.getInt("previousLockId");if(state.containsKey("pendingPickerResult"))pendingPickerResult=state.getInt("pendingPickerResult");busy=awaitingPicker;}
+        if(state!=null){scene=state.getInt("scene");land=state.getInt("land");choosing=state.getBoolean("choosing");previousLand=state.getInt("previousLand");pendingCheck=state;busy=state.getBoolean("apply_open",false);if(state.containsKey("pendingPickerResult"))pendingPickerResult=state.getInt("pendingPickerResult");}
         new Thread(()->{try{
             XiaomiPacks.Pack p=XiaomiPacks.get(this,getClass().getSimpleName().toLowerCase(Locale.ROOT));File file=XiaomiPacks.find(this,p);
             XiaomiUi.bundle(this);XiaomiPlayer.Runtime runtime=XiaomiPlayer.prepare(this,p.id,file,p.digest);int saved=XiaomiPacks.land(this,p);
-            runOnUiThread(()->{if(isDestroyed())return;try{pack=p;if(state==null)land=saved;ui=new XiaomiUi(this);setup(file,runtime);if(pendingPickerResult!=null){int result=pendingPickerResult;pendingPickerResult=null;completePicker(result);}}catch(Exception e){failure(e);}});
+            runOnUiThread(()->{if(isDestroyed())return;try{pack=p;if(state==null)land=saved;ui=new XiaomiUi(this);setup(file,runtime);prepareCheck();if(pendingPickerResult!=null){int result=pendingPickerResult;pendingPickerResult=null;applyCheck.returned(result);}}catch(Exception e){failure(e);}});
         }catch(Exception e){runOnUiThread(()->failure(e));}},"XiaomiPreviewLoad").start();
     }
     private void setup(File file,XiaomiPlayer.Runtime runtime)throws Exception {
@@ -140,27 +140,32 @@ public class XiaomiPreviewActivity extends Activity implements SurfaceHolder.Cal
         }catch(Exception e){runOnUiThread(()->{busy=false;ui.find(detail,"apply_btn").setEnabled(true);updateProgress();failure(e);});}},"XiaomiApply").start();
     }
     private void systemApply(){if(isDestroyed())return;try{
-        WallpaperManager m=WallpaperManager.getInstance(this);previousWallpaperId=m.getWallpaperId(WallpaperManager.FLAG_SYSTEM);previousLockId=m.getWallpaperId(WallpaperManager.FLAG_LOCK);awaitingPicker=true;
-        pickerResultReliable=WallpaperPicker.open(this,new ComponentName(this,pack.component()),77);
-    }catch(RuntimeException e){awaitingPicker=false;cancelApply();failure(e);}}
+        applyCheck.begin();applyCheck.opened(WallpaperPicker.open(this,new ComponentName(this,pack.component()),77));
+    }catch(RuntimeException e){applyCheck.cancel();cancelApply();failure(e);}}
     private void applied(){SceneProvider.changed(this);String message=Platform.colorOs()?"Wallpaper applied":Platform.appliedMessage();
         if(Platform.colorOs()&&getPackageManager().resolveContentProvider("com.oplus.aod.AodMachineHelperProvider",0)!=null)try{message=RootBridge.prepareAod(this);}catch(Exception e){message="Wallpaper applied, but AOD setup did not finish: "+e.getMessage();}
         final String done=message;runOnUiThread(()->{Toast.makeText(this,done,Toast.LENGTH_LONG).show();finish();});
     }
     private void cancelApply(){XiaomiPacks.saveLand(this,pack,previousLand);busy=false;ui.find(detail,"apply_btn").setEnabled(ready);updateProgress();}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=77||!awaitingPicker)return;
-        if(detail==null){pendingPickerResult=result;return;}
-        completePicker(result);
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=77)return;
+        // The pack loads in the background; a recreated page keeps the result until then.
+        if(applyCheck==null){pendingPickerResult=result;return;}
+        applyCheck.returned(result);
     }
-    private void completePicker(int result){awaitingPicker=false;
-        if(WallpaperPicker.applied(WallpaperManager.getInstance(this),new ComponentName(this,pack.component()),result,
-                pickerResultReliable,previousWallpaperId,previousLockId))new Thread(this::applied,"XiaomiAodApply").start();else cancelApply();
+    private void prepareCheck(){
+        ApplyCheck check=new ApplyCheck(WallpaperManager.getInstance(this),new ComponentName(this,pack.component()),new ApplyCheck.Outcome(){
+            @Override public void applied(){finishApply();}
+            @Override public void unconfirmed(boolean active,String details){ApplyDialog.show(XiaomiPreviewActivity.this,active,details,()->finishApply(),()->cancelApply());}
+        });
+        if(pendingCheck!=null){check.restore(pendingCheck);pendingCheck=null;}
+        applyCheck=check;if(resumed)check.resume();
     }
+    private void finishApply(){new Thread(this::applied,"XiaomiAodApply").start();}
     @Override public void onBackPressed(){if(choosing){choosing=false;showChoice();changeScene(false);}else super.onBackPressed();}
-    @Override protected void onResume(){super.onResume();resumed=true;if(player!=null)try{player.running(true);}catch(Exception e){failure(e);}updateProgress();}
-    @Override protected void onPause(){resumed=false;updateProgress();try{if(player!=null)player.running(false);}catch(Exception e){failure(e);}super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;if(applyCheck!=null)applyCheck.resume();if(player!=null)try{player.running(true);}catch(Exception e){failure(e);}updateProgress();}
+    @Override protected void onPause(){resumed=false;if(applyCheck!=null)applyCheck.pause();updateProgress();try{if(player!=null)player.running(false);}catch(Exception e){failure(e);}super.onPause();}
     @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);send((c.uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES?"Night":"Day");}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("scene",scene);b.putInt("land",land);b.putBoolean("choosing",choosing);b.putBoolean("picker",awaitingPicker);b.putBoolean("pickerResultReliable",pickerResultReliable);b.putInt("previousLand",previousLand);b.putInt("previousId",previousWallpaperId);b.putInt("previousLockId",previousLockId);if(pendingPickerResult!=null)b.putInt("pendingPickerResult",pendingPickerResult);}
-    @Override protected void onDestroy(){main.removeCallbacksAndMessages(null);try{if(clock!=null)clock.close();if(player!=null)player.close();}catch(Exception e){android.util.Log.w("OpenAliveXiaomi","Preview cleanup",e);}super.onDestroy();}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("scene",scene);b.putInt("land",land);b.putBoolean("choosing",choosing);b.putInt("previousLand",previousLand);if(applyCheck!=null)applyCheck.save(b);else if(pendingCheck!=null)for(String key:pendingCheck.keySet())if(key.startsWith("apply_")){Object value=pendingCheck.get(key);if(value instanceof Boolean)b.putBoolean(key,(Boolean)value);else b.putInt(key,(Integer)value);}if(pendingPickerResult!=null)b.putInt("pendingPickerResult",pendingPickerResult);}
+    @Override protected void onDestroy(){if(applyCheck!=null)applyCheck.cancel();main.removeCallbacksAndMessages(null);try{if(clock!=null)clock.close();if(player!=null)player.close();}catch(Exception e){android.util.Log.w("OpenAliveXiaomi","Preview cleanup",e);}super.onDestroy();}
     private void failure(Exception e){String reason=XiaomiFailure.describe(this,"Preview "+getClass().getSimpleName(),e);android.util.Log.e("OpenAliveXiaomi","Preview",e);if(!isDestroyed())new AlertDialog.Builder(this).setTitle("The preview cannot be opened right now").setMessage(reason).setPositiveButton("OK",(d,w)->finish()).show();}
 }

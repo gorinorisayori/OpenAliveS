@@ -1,4 +1,6 @@
-**Test build. It has not been run on any phone yet.** It is meant for Samsung phones with One UI 9, but that is unverified.
+**Test build. Not run on a phone yet.** It is meant for Samsung phones with One UI 9. The first test build opened on a Galaxy A36, but reported "Not applied" after a screen was chosen.
+
+New since test-1: the **Custom Bubbles** live wallpaper with your own colors, and a changed apply check. If applying still fails, tap **Copy details** and include them in your report.
 
 - **Uninstall first.** This APK is signed with a one-time test key. Uninstall the original OpenAlive or any earlier test build before installing it. That deletes its settings and stored photos.
 - **Root is not needed. LSPosed is optional.** Leave the module off for the first try.

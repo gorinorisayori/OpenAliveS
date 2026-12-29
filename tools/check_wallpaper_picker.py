@@ -80,11 +80,70 @@ public class WallpaperManager {
 }''',
     'android/os/Build.java': '''package android.os;
 public class Build {public static class VERSION {public static int SDK_INT=35;}}''',
+    'android/os/Looper.java': '''package android.os;
+public class Looper {public static Looper getMainLooper(){return null;}}''',
+    'android/os/Bundle.java': '''package android.os;
+public class Bundle {
+    final java.util.HashMap<String,Object> values=new java.util.HashMap<>();
+    public void putInt(String k,int v){values.put(k,v);} public void putBoolean(String k,boolean v){values.put(k,v);}
+    public int getInt(String k,int d){return (Integer)values.getOrDefault(k,d);}
+    public boolean getBoolean(String k,boolean d){return (Boolean)values.getOrDefault(k,d);}
+}''',
+    'android/os/Handler.java': '''package android.os;
+public class Handler {
+    static final java.util.ArrayList<Runnable> queue=new java.util.ArrayList<>();
+    public Handler(Looper looper){}
+    public boolean postDelayed(Runnable r,long delay){return queue.add(r);}
+    public void removeCallbacks(Runnable r){while(queue.remove(r));}
+    /** Runs what is due after one interval. */
+    public static void step(){java.util.ArrayList<Runnable> due=new java.util.ArrayList<>(queue);queue.clear();for(Runnable r:due)r.run();}
+}''',
     'android/util/Log.java': '''package android.util;
 public class Log {public static int w(String tag,String text,Throwable error){return 0;}}''',
     'org/aliveclean/WallpaperPickerTest.java': '''package org.aliveclean;
 import android.app.*;import android.content.*;import android.os.Build;
 public class WallpaperPickerTest {
+    static int applied,failed;static boolean active;
+    static ApplyCheck pending(WallpaperManager manager,ComponentName expected){
+        applied=failed=0;active=false;
+        ApplyCheck check=new ApplyCheck(manager,expected,new ApplyCheck.Outcome(){
+            public void applied(){applied++;}
+            public void unconfirmed(boolean current,String details){failed++;active=current;}
+        });
+        check.resume();check.begin();check.opened(true);check.pause();return check;
+    }
+    static void steps(int count){for(int i=0;i<count;i++)android.os.Handler.step();}
+    static void lateResults(ComponentName expected){
+        WallpaperInfo ours=new WallpaperInfo(expected);
+        WallpaperManager manager=new WallpaperManager();ApplyCheck check=pending(manager,expected);
+        check(check.busy(),"preview is open");
+        check.returned(0);check.resume();steps(5);
+        check(applied==0&&failed==0&&!check.busy(),"must keep checking after an early cancel");
+        manager.home=ours;manager.homeId=11;steps(1);
+        check(applied==1&&failed==0,"late switch must commit");steps(30);check(applied==1&&failed==0,"one outcome only");
+        manager=new WallpaperManager();check=pending(manager,expected);
+        check.returned(0);steps(40);check(failed==0,"a covered editor must not report a failure");
+        manager.lock=ours;manager.lockId=21;check.resume();check(applied==1&&failed==0,"lock choice made after an early result");
+        manager=new WallpaperManager();check=pending(manager,expected);
+        check.returned(0);check.resume();steps(ApplyCheck.ATTEMPTS+2);
+        check(applied==0&&failed==1&&!active&&!check.open(),"a real cancel must end without a commit");
+        manager=new WallpaperManager();manager.home=ours;check=pending(manager,expected);
+        check.returned(0);check.resume();steps(ApplyCheck.ATTEMPTS+2);
+        check(applied==0&&failed==1&&active,"an unchanged own wallpaper must be offered, not committed");
+        check=pending(manager,expected);check.returned(-1);check(applied==1,"confirmed result commits at once");
+        manager=new WallpaperManager();check=pending(manager,expected);
+        manager.home=ours;manager.homeId=11;ApplyCheck.engineStarted();steps(1);
+        check(applied==1,"must commit when the system goes home instead of back");ApplyCheck.engineStopped();
+        manager=new WallpaperManager();check=pending(manager,expected);
+        ApplyCheck.engineStarted();steps(1);check(applied==0,"an engine alone must not commit while the preview is open");
+        check.returned(0);check(applied==1,"an engine that outlives the preview is the wallpaper");ApplyCheck.engineStopped();
+        manager=new WallpaperManager();check=pending(manager,expected);
+        ApplyCheck.engineStarted();ApplyCheck.engineStopped();check.returned(0);check(applied==0,"a closed engine is no evidence");check.cancel();
+        manager=new WallpaperManager();check=pending(manager,expected);
+        android.os.Bundle saved=new android.os.Bundle();check.save(saved);check.cancel();
+        ApplyCheck restored=pending(manager,expected);restored.cancel();restored.restore(saved);
+        manager.home=ours;manager.homeId=11;restored.returned(0);check(applied==1,"a recreated editor keeps the open check");
+    }
     static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
     public static void main(String[] args){
         ComponentName expected=new ComponentName("alive");
@@ -142,6 +201,7 @@ public class WallpaperPickerTest {
         check(!AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("org.aliveclean/org.aliveclean.UnknownWallpaper"))),"unknown component in app package");
         Build.VERSION.SDK_INT=33;
         check(AppliedWallpaper.supported(AppliedWallpaper.lock(manager)),"legacy shared lock");
+        Build.VERSION.SDK_INT=35;lateResults(expected);
         System.out.println("WALLPAPER_PICKER_OK");
     }
 }''',
@@ -164,6 +224,7 @@ def main():
             sources.append(path)
         subprocess.run([javac, '-encoding', 'UTF-8', '-d', str(out),
                         *map(str, sources), str(ROOT / 'app/java/org/aliveclean/WallpaperPicker.java'),
+                        str(ROOT / 'app/java/org/aliveclean/ApplyCheck.java'),
                         str(ROOT / 'app/java/org/aliveclean/AppliedWallpaper.java')], check=True)
         subprocess.run([java, '-cp', str(out), 'org.aliveclean.WallpaperPickerTest'], check=True)
 
