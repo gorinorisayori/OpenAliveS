@@ -17,6 +17,10 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ArrayList<SceneEngine> engines=new ArrayList<>();
     private final SceneState scenes=new SceneState();
+    // Only without ColorOS: keeps an unlock from bouncing back to the lock scene.
+    private final StandardScenes standard=Platform.colorOs()?null:new StandardScenes();
+    private final Runnable settle=()->updateMode(false);
+    private BroadcastReceiver hints;
     private XiaomiPacks.Pack pack; private XiaomiPlayer.Runtime runtime; private XiaomiPlayer player;
     private SceneEngine owner; private DisplayManager displays; private boolean destroyed,ambient,ready,backdropCovered,pendingAod; private int land,mode=-1;
     private Runnable pendingLock,pendingAodTimeout;
@@ -32,6 +36,8 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
     private final BroadcastReceiver screen=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
         if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))ambient=true;
         else if(Intent.ACTION_SCREEN_ON.equals(i.getAction())||Intent.ACTION_USER_PRESENT.equals(i.getAction()))ambient=false;
+        if(Intent.ACTION_USER_PRESENT.equals(i.getAction()))unlocking(SystemClock.uptimeMillis());
+        else if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())&&standard!=null)standard.sleep(SystemClock.uptimeMillis());
         if(player!=null)try{player.calendarChanged();}catch(Exception e){failure(e);}
         updateMode(false);refresh();
     }};
@@ -39,6 +45,13 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
         IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_SCREEN_ON);filter.addAction(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_USER_PRESENT);
         filter.addAction(Intent.ACTION_DATE_CHANGED);filter.addAction(Intent.ACTION_TIME_CHANGED);filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);
+        if(standard!=null)hints=SceneHints.register(this,(next,time)->{
+            if(scenes.authoritative())return;
+            if(next==0){if(!standard.sleep(time))return;ambient=true;}
+            else if(next==1){if(!standard.wake(time))return;ambient=false;}
+            else{if(!unlocking(time))return;ambient=false;}
+            updateMode(false);refresh();
+        });
         new Thread(()->{try{
             XiaomiPacks.Pack p=XiaomiPacks.get(this,getClass().getSimpleName().toLowerCase(Locale.ROOT));File file=XiaomiPacks.find(this,p);
             int saved=XiaomiPacks.land(this,p);XiaomiPlayer.Runtime loaded=XiaomiPlayer.prepare(this,p.id,file,p.digest);
@@ -65,7 +78,15 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
         player.whenReady(()->{if(destroyed||owner==null||!owner.surface)return;ready=true;updateMode(true);sendOffset();refresh();});
     }catch(Exception e){failure(e);}}
     private void send(String event){if(player!=null&&ready)try{player.send(event);}catch(Exception e){failure(e);}}
-    private void updateMode(boolean force){if(owner==null)return;int next=owner.isPreview()?1:scenes.fallback(ambient,getSystemService(KeyguardManager.class).isKeyguardLocked());setMode(next,force);}
+    private void updateMode(boolean force){if(owner==null)return;int next=owner.isPreview()?1:scenes.fallback(ambient,locked());setMode(next,force);}
+    private boolean locked(){
+        boolean keyguard=getSystemService(KeyguardManager.class).isKeyguardLocked();
+        return standard==null?keyguard:standard.locked(keyguard,SystemClock.uptimeMillis());
+    }
+    private boolean unlocking(long time){
+        if(standard==null||!standard.unlock(time))return false;
+        main.removeCallbacks(settle);main.postDelayed(settle,StandardScenes.UNLOCK_GRACE_MS+100);return true;
+    }
     private void clearPendingAod(){pendingAod=false;if(pendingAodTimeout!=null){main.removeCallbacks(pendingAodTimeout);pendingAodTimeout=null;}}
     private void setMode(int next,boolean force){
         if(next<0||next>2)return;
@@ -80,7 +101,7 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
             // success; sending Lock immediately bends a direct AOD->Desk path.
             pendingLock=()->{
                 pendingLock=null;if(destroyed||mode!=1||owner==null||!owner.surface)return;
-                if(!scenes.authoritative()&&!getSystemService(KeyguardManager.class).isKeyguardLocked())return;
+                if(!scenes.authoritative()&&!locked())return;
                 send(force?"ForceLock":"Lock");
             };
             main.postDelayed(pendingLock,100);return;
@@ -123,15 +144,15 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
         public void onAmbientModeChanged(boolean value,long duration){ambient=value;updateMode(false);refresh();}
         @Override public Bundle onCommand(String action,int x,int y,int z,Bundle extras,boolean result){
             if(!scenes.authoritative()){
-                if("android.wallpaper.goingtosleep".equals(action)){ambient=true;setMode(0,false);}
-                else if("android.wallpaper.wakingup".equals(action)){ambient=false;setMode(1,false);}
-                else if("android.wallpaper.keyguardgoingaway".equals(action)){ambient=false;setMode(2,false);}
+                if("android.wallpaper.goingtosleep".equals(action)){if(standard!=null)standard.sleep(SystemClock.uptimeMillis());ambient=true;setMode(0,false);}
+                else if("android.wallpaper.wakingup".equals(action)){if(standard!=null)standard.wake(SystemClock.uptimeMillis());ambient=false;setMode(1,false);}
+                else if("android.wallpaper.keyguardgoingaway".equals(action)){unlocking(SystemClock.uptimeMillis());ambient=false;setMode(2,false);}
             }
             return super.onCommand(action,x,y,z,extras,result);
         }
         @Override public void onDestroy(){engines.remove(this);surface=false;visible=false;select();super.onDestroy();}
     }
-    @Override public void onDestroy(){destroyed=true;displays.unregisterDisplayListener(this);unregisterReceiver(screen);
+    @Override public void onDestroy(){destroyed=true;displays.unregisterDisplayListener(this);unregisterReceiver(screen);if(hints!=null)unregisterReceiver(hints);
         main.removeCallbacksAndMessages(null);
         Bundle b=new Bundle();b.putBinder("client",client.getBinder());try{XiaomiState.call(this,"unsubscribe",b);}catch(RuntimeException ignored){}
         try{if(player!=null)player.close();}catch(Exception e){failure(e);}

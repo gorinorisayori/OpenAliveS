@@ -30,7 +30,7 @@ final class HomeActivationStatus {
         row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(24),dp(6),dp(24),dp(10));
         moduleLabel=indicator(row,ui,moduleDot,"LSPosed: checking");
         View gap=new View(activity);row.addView(gap,new LinearLayout.LayoutParams(dp(22),1));
-        rootLabel=indicator(row,ui,rootDot,"Root: checking");
+        rootLabel=indicator(row,ui,rootDot,Platform.colorOs()?"Root: checking":"Root: not needed");
         row.setOnClickListener(v->start(true));
         screen.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -51,6 +51,8 @@ final class HomeActivationStatus {
         main.post(refresh);
         if(rootWatch!=null)return;
         root=null;show();
+        // Root only drives ColorOS adapters; elsewhere never raise a superuser prompt.
+        if(!Platform.colorOs())return;
         int request=generation;
         rootWatch=RootAuthorization.watch(retry,result->{
             if(!started||closed||activity.isDestroyed()||request!=generation)return;
@@ -92,8 +94,10 @@ final class HomeActivationStatus {
     private void show(){
         if(!started||closed)return;
         boolean modulePending=!moduleKnown||(!module&&SystemClock.uptimeMillis()<moduleDeadline);
-        moduleDot.setColor(modulePending?0xff95999f:module?0xff35ba79:0xffee5c5c);
-        moduleLabel.setText(modulePending?"LSPosed: checking":module?"LSPosed: active":"LSPosed: inactive");
+        boolean optional=!Platform.colorOs();
+        moduleDot.setColor(modulePending||optional&&!module?0xff95999f:module?0xff35ba79:0xffee5c5c);
+        moduleLabel.setText(modulePending?"LSPosed: checking":module?"LSPosed: active":optional?"LSPosed: off (optional)":"LSPosed: inactive");
+        if(optional)return;
         boolean granted=root==RootAuthorization.Status.GRANTED;
         rootDot.setColor(root==null?0xff95999f:granted?0xff35ba79:0xffee5c5c);
         rootLabel.setText(root==null?"Root: checking":granted?"Root: granted":"Root: not granted");

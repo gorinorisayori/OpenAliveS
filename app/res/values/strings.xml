@@ -1,4 +1,5 @@
 <resources>
   <string name="description">Local photos · one continuous transition across AOD, lock screen and home</string>
+  <string name="credit">Based on OpenAlive by Maga-King. Unofficial fork by gorinorisayori, made with Claude.</string>
     <string-array name="xposed_scope"><item>android</item><item>com.android.systemui</item><item>com.oplus.wallpapers</item></string-array>
 </resources>

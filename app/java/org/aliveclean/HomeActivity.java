@@ -18,7 +18,7 @@ public final class HomeActivity extends Activity {
         // ColorOS can deny SystemUI's cold ContentProvider start even when the
         // module and provider are installed. Apply its own associated-startup
         // setting once after installation or an app-data reset.
-        if(!getSharedPreferences("native_clock_startup",0).getBoolean("allowed",false)){
+        if(Platform.colorOs()&&!getSharedPreferences("native_clock_startup",0).getBoolean("allowed",false)){
             new Thread(()->{
                 try{
                     RootBridge.allowClockStartup(this);
@@ -33,6 +33,10 @@ public final class HomeActivity extends Activity {
             View root=ui.inflate("activity_system_customize_center",screen);
             ui.pageBackground(root);
             screen.addView(root,new LinearLayout.LayoutParams(-1,0,1));
+            TextView credit=new TextView(this);credit.setText(R.string.credit);credit.setTextSize(11);credit.setGravity(Gravity.CENTER);
+            credit.setTextColor(ui.color("colorOnSurface"));credit.setAlpha(.55f);
+            int side=Math.round(16*getResources().getDisplayMetrics().density),edge=Math.round(6*getResources().getDisplayMetrics().density);
+            credit.setPadding(side,edge,side,edge);screen.addView(credit,new LinearLayout.LayoutParams(-1,-2));
             // Keep native constraints; GONE rows collapse using the official chain.
             String[] hidden={"appearance_manage_tips",
                 "system_more_breath_lamp","system_text_wallpaper","system_more_alive","system_more_weather",
@@ -99,7 +103,7 @@ public final class HomeActivity extends Activity {
             ui.cardBackground(light);
             ((ImageView)ui.find(light,"item_image")).setImageResource(ui.id("drawable","ic_system_setting_more_light_effect"));
             ((TextView)ui.find(light,"item_title")).setText("Notification light effects");
-            ((TextView)ui.find(light,"item_des")).setText(ui.getString(ui.id("string","system_setting_more_des_1")));
+            ((TextView)ui.find(light,"item_des")).setText(Platform.colorOs()?ui.getString(ui.id("string","system_setting_more_des_1")):"Preview only on this phone; needs ColorOS");
             light.setOnClickListener(v->startActivity(new Intent(this,NotificationSettingsActivity.class)));
             String[] cards={"system_layout_aod","system_layout_lock","system_layout_launcher"};
             String[] labels={"AOD","Lock","Home"};

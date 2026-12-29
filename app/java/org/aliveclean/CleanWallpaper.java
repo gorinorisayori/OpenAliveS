@@ -12,6 +12,11 @@ public final class CleanWallpaper extends WallpaperService {
         RenderLoop renderer;
         boolean ambient;
         final SceneState scenesState=new SceneState();
+        // Without ColorOS there is no SystemUI bridge; public events decide the scene.
+        final StandardScenes standard=Platform.colorOs()?null:new StandardScenes();
+        final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable settle=this::update;
+        BroadcastReceiver hints;
         boolean regionObserverRegistered,receivedLayout;
         boolean wallpaperVisible,renderVisible;
         int lastDisplayState=android.view.Display.STATE_UNKNOWN;
@@ -28,7 +33,7 @@ public final class CleanWallpaper extends WallpaperService {
         final android.database.ContentObserver area=new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())){
             @Override public void onChange(boolean selfChange){readOfficialRegion();}
         };
-        final BroadcastReceiver state=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent intent){if(Intent.ACTION_CONFIGURATION_CHANGED.equals(intent.getAction()))readWallpaperDim();update();refreshVisibility();}};
+        final BroadcastReceiver state=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent intent){if(Intent.ACTION_CONFIGURATION_CHANGED.equals(intent.getAction()))readWallpaperDim();else if(standard!=null)screenEvent(intent.getAction());update();refreshVisibility();}};
         final BroadcastReceiver scenes=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent intent){
             if(isPreview())return;
             if(ColorOsBridge.ACTION_LAYOUT.equals(intent.getAction())){
@@ -63,6 +68,7 @@ public final class CleanWallpaper extends WallpaperService {
                 registerReceiver(state,f);
                 registerReceiver(scenes,bridge,ColorOsBridge.SENDER_PERMISSION,null);
             }
+            if(standard!=null&&!isPreview())hints=SceneHints.register(CleanWallpaper.this,(next,time)->{if(!scenesState.authoritative()&&event(next,time))update();});
             if(!isPreview())try{
                 getContentResolver().registerContentObserver(android.provider.Settings.System.getUriFor("alive_wallpaper_position"),false,area);
                 regionObserverRegistered=true;
@@ -98,7 +104,29 @@ public final class CleanWallpaper extends WallpaperService {
                 if(region!=null)renderer.aodRegion(region,display.getDisplayId());
             }catch(RuntimeException error){android.util.Log.w("AliveClean","AOD region unavailable",error);}
         }
-        private void update(){KeyguardManager k=getSystemService(KeyguardManager.class);renderer.mode(isPreview()?1:scenesState.fallback(ambient,k.isKeyguardLocked()));}
+        private void update(){
+            if(isPreview()){renderer.mode(1);return;}
+            boolean dark=ambient,locked=getSystemService(KeyguardManager.class).isKeyguardLocked();
+            if(standard!=null){dark|=standard.asleep();locked=standard.locked(locked,android.os.SystemClock.uptimeMillis());}
+            renderer.mode(scenesState.fallback(dark,locked));
+        }
+        private void screenEvent(String action){
+            long now=android.os.SystemClock.uptimeMillis();
+            // A late SCREEN_OFF broadcast must not undo a wake that already happened.
+            if(Intent.ACTION_SCREEN_OFF.equals(action)){if(!getSystemService(android.os.PowerManager.class).isInteractive())event(0,now);}
+            else if(Intent.ACTION_SCREEN_ON.equals(action))event(1,now);
+            else if(Intent.ACTION_USER_PRESENT.equals(action))event(2,now);
+        }
+        /** 0: going to sleep, 1: waking, 2: unlocking. */
+        private boolean event(int next,long time){
+            boolean accepted=next==0?standard.sleep(time):next==1?standard.wake(time):standard.unlock(time);
+            if(!accepted)return false;
+            if(next!=0)ambient=false;
+            main.removeCallbacks(settle);
+            // An unlock can still be cancelled; ask the keyguard again after the animation.
+            if(next==2)main.postDelayed(settle,StandardScenes.UNLOCK_GRACE_MS+100);
+            return true;
+        }
         private void readWallpaperDim(){
             boolean night=(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
             boolean dim=false;
@@ -122,6 +150,10 @@ public final class CleanWallpaper extends WallpaperService {
         @Override public Bundle onCommand(String action,int x,int y,int z,Bundle extras,boolean resultRequested){
             {if(Diagnostics.TRACE)android.util.Log.i("AliveClean","Wallpaper command="+action+" authority="+scenesState.authoritative());}
             if(scenesState.authoritative())return super.onCommand(action,x,y,z,extras,resultRequested);
+            if(standard!=null&&!isPreview()){
+                int next="android.wallpaper.goingtosleep".equals(action)?0:"android.wallpaper.wakingup".equals(action)?1:"android.wallpaper.keyguardgoingaway".equals(action)?2:-1;
+                if(next>=0){if(event(next,android.os.SystemClock.uptimeMillis()))update();return super.onCommand(action,x,y,z,extras,resultRequested);}
+            }
             boolean animate=extras==null||!extras.getBoolean("action_alive_animator_end",false);
             if("action_alive_aod".equals(action)){ambient=true;renderer.mode(0,animate);}
             else if("action_alive_lock".equals(action)||"android.wallpaper.keyguard_locked".equals(action)){ambient=false;renderer.mode(1,animate);}
@@ -133,6 +165,6 @@ public final class CleanWallpaper extends WallpaperService {
             if(renderer!=null&&frame.width()>0&&frame.height()>0)renderer.touch(event.getActionMasked(),event.getX()/frame.width(),event.getY()/frame.height());
         }
         @Override public void onSurfaceDestroyed(SurfaceHolder h){renderer.detach();super.onSurfaceDestroyed(h);}
-        @Override public void onDestroy(){SceneChannel.remove(this);displayManager.unregisterDisplayListener(displays);unregisterReceiver(state);unregisterReceiver(scenes);if(regionObserverRegistered)getContentResolver().unregisterContentObserver(area);if(dimObserverRegistered)getContentResolver().unregisterContentObserver(dimSetting);renderer.close();super.onDestroy();}
+        @Override public void onDestroy(){SceneChannel.remove(this);main.removeCallbacks(settle);if(hints!=null)unregisterReceiver(hints);displayManager.unregisterDisplayListener(displays);unregisterReceiver(state);unregisterReceiver(scenes);if(regionObserverRegistered)getContentResolver().unregisterContentObserver(area);if(dimObserverRegistered)getContentResolver().unregisterContentObserver(dimSetting);renderer.close();super.onDestroy();}
     }
 }

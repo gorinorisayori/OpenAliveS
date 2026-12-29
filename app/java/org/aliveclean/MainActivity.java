@@ -73,7 +73,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     }
     private void openPhotoSource(int source){
         Intent intent=PhotoSources.intent(this,source);
-        if(intent==null){toast(source==PhotoSources.OPPO?"OPPO Gallery was not found; choose another source":"This photo source is unavailable; choose another one");return;}
+        if(intent==null){toast(source==PhotoSources.OPPO?PhotoSources.LABELS[source]+" was not found; choose another source":"This photo source is unavailable; choose another one");return;}
         try{startActivityForResult(intent,10);}
         catch(ActivityNotFoundException|SecurityException e){android.util.Log.e("AliveClean","Photo source unavailable",e);toast("Could not open "+PhotoSources.LABELS[source]+"; choose another source");}
     }
@@ -99,7 +99,8 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
         // committed configuration and attaches the AOD clock when it is ready.
         if(chosen.save(getSharedPreferences(SceneOptions.APPLIED,0))){
             SceneProvider.changed(this);
-            if(chosen.aod>=0){
+            if(!Platform.colorOs())toast(Platform.appliedMessage());
+            else if(chosen.aod>=0){
                 prepareAod();
                 if(chosen.aod==1&&!SceneChannel.hasClockHost())
                     toast("Wallpaper applied; the AOD clock is connecting");

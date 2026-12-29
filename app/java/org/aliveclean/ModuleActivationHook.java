@@ -8,12 +8,15 @@ import de.robv.android.xposed.*;
 /** Only loaded in the injected SystemUI process, never in the settings app. */
 final class ModuleActivationHook {
     private static boolean registered;
+    private static volatile Context systemUi;
+    /** The SystemUI application, once it has started. */
+    static Context context(){return systemUi;}
     static void install(){
         XposedHelpers.findAndHookMethod(Application.class,"attach",Context.class,new XC_MethodHook(){
             @Override protected void afterHookedMethod(MethodHookParam call){
                 Context context=(Context)call.thisObject;
                 if(!"com.android.systemui".equals(context.getPackageName())||registered)return;
-                registered=true;
+                registered=true;systemUi=context;
                 BroadcastReceiver receiver=new BroadcastReceiver(){
                     @Override public void onReceive(Context c,Intent intent){ModuleActivation.announce(context);}
                 };

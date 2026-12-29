@@ -17,6 +17,7 @@ public final class PlatformApply {
         try{
             if(Process.myUid()!=1000)throw new SecurityException("Platform adapter requires the system UID");
             if(args.length!=1||(!"local-aod".equals(args[0])&&!"panoramic-aod".equals(args[0])&&!"clock-startup".equals(args[0])&&!"motion-permission".equals(args[0])))throw new IllegalArgumentException("Unsupported operation");
+            if(!Platform.colorOs())throw new UnsupportedOperationException("This adapter is only for ColorOS");
             if(android.os.Build.VERSION.SDK_INT<31)throw new UnsupportedOperationException("Local AOD adapter requires Android 12 or later");
             if("clock-startup".equals(args[0])){
                 stage="clock-startup";

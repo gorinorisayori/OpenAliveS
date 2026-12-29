@@ -4,15 +4,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 
-/** Three distinct user-selected image providers; returned URIs are copied privately. */
+/** Three distinct user-selected image providers; returned URIs are copied privately. OPPO is the phone vendor's own gallery. */
 final class PhotoSources {
     static final int OPPO=0,GALLERY=1,FILES=2;
-    static final String[] LABELS={"OPPO Gallery","Gallery","Android Files"};
+    private static final String[] VENDOR=Platform.samsung()?new String[]{"com.sec.android.gallery3d"}
+            :new String[]{"com.coloros.gallery3d","com.oplus.gallery3d"};
+    static final String[] LABELS={Platform.samsung()?"Samsung Gallery":"OPPO Gallery","Gallery","Android Files"};
 
     static Intent intent(Context context,int source){
         if(source==OPPO){
             Intent pick=new Intent(Intent.ACTION_PICK).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
-            return installed(context,pick,new String[]{"com.coloros.gallery3d","com.oplus.gallery3d"});
+            return installed(context,pick,VENDOR);
         }
         if(source==GALLERY){
             Intent pick=new Intent(Intent.ACTION_PICK).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
@@ -34,7 +36,7 @@ final class PhotoSources {
         Intent pick=new Intent(Intent.ACTION_PICK).setType(mime)
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multiple)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        Intent gallery=installed(context,pick,new String[]{"com.coloros.gallery3d","com.oplus.gallery3d"});
+        Intent gallery=installed(context,pick,VENDOR);
         if(gallery!=null)return gallery;
         return new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(mime)
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multiple)

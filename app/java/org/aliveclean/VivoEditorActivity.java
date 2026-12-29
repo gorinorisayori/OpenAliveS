@@ -263,7 +263,9 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     }
     private void commit(){
         if(!new SceneOptions(getSharedPreferences(SceneOptions.DRAFT,0)).save(getSharedPreferences(SceneOptions.APPLIED,0))){toast("Could not save; try again");return;}
-        SceneProvider.changed(this);busy=true;if(apply!=null)apply.setEnabled(false);toast("Wallpaper applied; setting up AOD");
+        SceneProvider.changed(this);
+        if(!Platform.colorOs()){toast(Platform.appliedMessage());return;}
+        busy=true;if(apply!=null)apply.setEnabled(false);toast("Wallpaper applied; setting up AOD");
         new Thread(()->{String message;try{message=RootBridge.prepareAod(this);}catch(Exception e){message="Wallpaper applied, but AOD setup did not finish: "+e.getMessage();}final String done=message;runOnUiThread(()->{busy=false;if(!isDestroyed()){if(apply!=null)apply.setEnabled(true);toast(done);}});},"VivoApply").start();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){

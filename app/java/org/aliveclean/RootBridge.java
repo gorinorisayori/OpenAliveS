@@ -8,6 +8,7 @@ import org.json.JSONObject;
 /** Invoke only after a user applies this wallpaper. Never execute shell text from a preference. */
 final class RootBridge {
     static void allowClockStartup(Context context)throws Exception {
+        if(!Platform.colorOs())throw new IOException("Clock startup setup is only for ColorOS");
         if(android.os.Process.myUid()/100000!=0)throw new IOException("Clock startup setup supports only the primary user");
         String command="CLASSPATH="+quote(context.getApplicationInfo().sourceDir)
                 +" /system/bin/app_process /system/bin org.aliveclean.PlatformApply clock-startup";
@@ -31,6 +32,8 @@ final class RootBridge {
     }
 
     static String prepareAod(Context context)throws Exception {
+        // Never start su or a vendor helper on a system that has no ColorOS AOD.
+        if(!Platform.colorOs())return Platform.appliedMessage();
         if(android.os.Process.myUid()/100000!=0)throw new IOException("ColorOS AOD setup supports only the primary user");
         if(context.getPackageManager().resolveContentProvider("com.oplus.aod.AodMachineHelperProvider",0)==null)throw new IOException("This system has no supported ColorOS AOD interface; set up AOD in the system settings");
         String apk=context.getApplicationInfo().sourceDir;

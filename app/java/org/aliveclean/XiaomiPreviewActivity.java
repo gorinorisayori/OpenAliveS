@@ -143,8 +143,8 @@ public class XiaomiPreviewActivity extends Activity implements SurfaceHolder.Cal
         WallpaperManager m=WallpaperManager.getInstance(this);previousWallpaperId=m.getWallpaperId(WallpaperManager.FLAG_SYSTEM);previousLockId=m.getWallpaperId(WallpaperManager.FLAG_LOCK);awaitingPicker=true;
         pickerResultReliable=WallpaperPicker.open(this,new ComponentName(this,pack.component()),77);
     }catch(RuntimeException e){awaitingPicker=false;cancelApply();failure(e);}}
-    private void applied(){SceneProvider.changed(this);String message="Wallpaper applied";
-        if(getPackageManager().resolveContentProvider("com.oplus.aod.AodMachineHelperProvider",0)!=null)try{message=RootBridge.prepareAod(this);}catch(Exception e){message="Wallpaper applied, but AOD setup did not finish: "+e.getMessage();}
+    private void applied(){SceneProvider.changed(this);String message=Platform.colorOs()?"Wallpaper applied":Platform.appliedMessage();
+        if(Platform.colorOs()&&getPackageManager().resolveContentProvider("com.oplus.aod.AodMachineHelperProvider",0)!=null)try{message=RootBridge.prepareAod(this);}catch(Exception e){message="Wallpaper applied, but AOD setup did not finish: "+e.getMessage();}
         final String done=message;runOnUiThread(()->{Toast.makeText(this,done,Toast.LENGTH_LONG).show();finish();});
     }
     private void cancelApply(){XiaomiPacks.saveLand(this,pack,previousLand);busy=false;ui.find(detail,"apply_btn").setEnabled(ready);updateProgress();}

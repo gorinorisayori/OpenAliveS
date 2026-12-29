@@ -19,7 +19,9 @@ final class WallpaperPicker {
     private static final String[] PACKAGES={
         "com.oplus.wallpapers","com.android.wallpaper.livepicker",
         "com.google.android.apps.wallpaper","com.android.wallpaper",
-        "com.heytap.themestore","com.oplus.themestore","com.android.thememanager"
+        "com.heytap.themestore","com.oplus.themestore","com.android.thememanager",
+        // Samsung wallpaper settings. Usually has no launcher entry; skipped then.
+        "com.samsung.android.app.dressroom"
     };
 
     // Only the component-specific preview confirms this wallpaper with RESULT_OK.
