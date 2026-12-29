@@ -23,7 +23,7 @@ final class OfficialEditor implements AutoCloseable {
         default void keepLock(boolean value){}
         default void continuous(String key,boolean value){}
         default void stereoSensitivity(int value){}
-        default void bubbleColor(String key,int value){}
+        default void customColor(String key,int value){}
     }
     private final Activity activity;
     private final OfficialUi ui;
@@ -48,8 +48,8 @@ final class OfficialEditor implements AutoCloseable {
     private final CompoundButton keepLockSwitch;
     private final CompoundButton cosmicAodSwitch,cosmicHomeSwitch;
     private final CompoundButton stereoAodSwitch;
-    private final LinearLayout stereoControls,bubbleControls;
-    private final View[] bubbleSamples=new View[2];
+    private final LinearLayout stereoControls,colorControls;
+    private final View[] colorSamples=new View[2];
     private final TextView stereoSensitivityLabel;
     private final SeekBar stereoSensitivity;
     private boolean bindingKeepLock;
@@ -93,9 +93,9 @@ final class OfficialEditor implements AutoCloseable {
         ViewGroup switchRow=(ViewGroup)switchView.getParent();
         switchRow.removeViewAt(1);switchRow.removeView(switchView);
         cosmicControls=new LinearLayout(activity);cosmicControls.setOrientation(LinearLayout.VERTICAL);
-        bubbleControls=new LinearLayout(activity);bubbleControls.setOrientation(LinearLayout.VERTICAL);
-        cosmicControls.addView(bubbleControls,new LinearLayout.LayoutParams(-1,-2));
-        bubbleSamples[0]=colorRow("Bubble color","bubble_color");bubbleSamples[1]=colorRow("Background color","bubble_background");
+        colorControls=new LinearLayout(activity);colorControls.setOrientation(LinearLayout.VERTICAL);
+        cosmicControls.addView(colorControls,new LinearLayout.LayoutParams(-1,-2));
+        colorSamples[0]=colorRow(false);colorSamples[1]=colorRow(true);
         keepLockSwitch=toggle(cosmicControls,"Keep the lock effect on home");
         cosmicAodSwitch=toggle(cosmicControls,"Keep AOD animation playing");
         cosmicHomeSwitch=toggle(cosmicControls,"Keep lock & home animating");
@@ -132,7 +132,7 @@ final class OfficialEditor implements AutoCloseable {
         cosmicSettings.setOnClickListener(v->{
             if(busy)return;
             if(cosmicControls.getParent()!=null)((ViewGroup)cosmicControls.getParent()).removeView(cosmicControls);
-            cosmicDialog=dialogs.content(options!=null&&options.cosmic==BubblePalette.VARIANT?"Colors & animation":"Animation",cosmicControls);cosmicDialog.show();
+            cosmicDialog=dialogs.content(options!=null&&CustomColors.custom(options.cosmic)?"Colors & animation":"Animation",cosmicControls);cosmicDialog.show();
         });
         keepLockSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.keepLock(checked);});
         cosmicAodSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.continuous("cosmic_continuous_aod",checked);});
@@ -164,23 +164,25 @@ final class OfficialEditor implements AutoCloseable {
     }
 
     private View find(String name){return ui.find(root,name);}
-    private View colorRow(String label,String key){
+    private View colorRow(boolean background){
+        String label=background?"Background color":"Main color";
         LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),0,dp(16),0);
         TextView text=new TextView(ui);text.setText(label);text.setTextColor(-1);text.setTextSize(15);row.addView(text,new LinearLayout.LayoutParams(0,-2,1));
         View sample=new View(activity);row.addView(sample,new LinearLayout.LayoutParams(dp(28),dp(28)));
-        row.setContentDescription(label);bubbleControls.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
+        row.setContentDescription(label);colorControls.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
         row.setOnClickListener(v->{
             if(busy||options==null)return;
+            final String key=(options.cosmic==CustomColors.ORB?"orb_":"bubble_")+(background?"background":"color");
             if(cosmicDialog!=null)cosmicDialog.dismiss(); // Two stacked dialogs would hide the preview.
-            BubbleColorPicker.show(ui,dialogs,label,key.equals("bubble_color")?options.bubbleColor:options.bubbleBackground,
-                    color->{if(!closed)actions.bubbleColor(key,color);});
+            ColorPicker.show(ui,dialogs,label,background?options.customBackground():options.customColor(),
+                    color->{if(!closed)actions.customColor(key,color);});
         });
         return sample;
     }
     /** Also used while a slider moves, when a full update would be wasteful. */
-    void bubbleColors(SceneOptions chosen){
+    void customColors(SceneOptions chosen){
         options=chosen;
-        bubbleSamples[0].setBackground(BubbleColorPicker.circle(chosen.bubbleColor));bubbleSamples[1].setBackground(BubbleColorPicker.circle(chosen.bubbleBackground));
+        colorSamples[0].setBackground(ColorPicker.circle(chosen.customColor()));colorSamples[1].setBackground(ColorPicker.circle(chosen.customBackground()));
     }
     private void stereoLabel(int value){stereoSensitivityLabel.setText("Sensitivity  "+(value>0?"+":"")+value+(value==0?" (Flyme default)":""));}
     private CompoundButton toggle(LinearLayout parent,String label){
@@ -215,9 +217,9 @@ final class OfficialEditor implements AutoCloseable {
         cosmicSettings.setVisibility(chosen.cosmic!=0?View.VISIBLE:View.GONE);cosmicSettings.setEnabled(!busy);
         bindingKeepLock=true;keepLockSwitch.setChecked(chosen.cosmicKeepLock);
         cosmicAodSwitch.setChecked(chosen.cosmicContinuousAod);cosmicHomeSwitch.setChecked(chosen.cosmicContinuousHome);
-        boolean customBubbles=chosen.cosmic==BubblePalette.VARIANT;
-        bubbleControls.setVisibility(customBubbles?View.VISIBLE:View.GONE);bubbleColors(chosen);
-        ((TextView)ui.find(cosmicSettings,"tv_alive_texture")).setText(customBubbles?"Colors":"Animation");
+        boolean customized=CustomColors.custom(chosen.cosmic);
+        colorControls.setVisibility(customized?View.VISIBLE:View.GONE);customColors(chosen);
+        ((TextView)ui.find(cosmicSettings,"tv_alive_texture")).setText(customized?"Colors":"Animation");
         boolean video=chosen.cosmic>=401&&chosen.cosmic<=403,stereo=chosen.cosmic>=501&&chosen.cosmic<=503;
         ((View)keepLockSwitch.getParent()).setVisibility(video?View.GONE:View.VISIBLE);
         ((View)cosmicAodSwitch.getParent()).setVisibility(stereo?View.GONE:View.VISIBLE);

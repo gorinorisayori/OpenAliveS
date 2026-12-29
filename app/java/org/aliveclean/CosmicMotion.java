@@ -12,6 +12,9 @@ final class CosmicMotion implements WallpaperMotion {
     static final int SIZE=95;
     final float[] values=new float[SIZE];
     private final float[][] states=new float[3][SIZE];
+    private float[][] original;
+    /** Base, three stripes and highlight; then start and end of the four background gradients. */
+    private static final int[] ORB_COLORS={10,14,18,22,26},ORB_BODY={10,18},BACKGROUND_COLORS={30,34,38,42,46,50,54,58};
     private final float[] from=new float[SIZE];
     private final Interpolator smooth=t->(float)(.5-.5*Math.cos(Math.PI*t));
     private Interpolator position=smooth,scale=smooth,background=smooth,material=smooth;
@@ -35,7 +38,7 @@ final class CosmicMotion implements WallpaperMotion {
         this.keepLock=keepLock;
         this.phoenix=variant>=101&&variant<=105;this.viewportAspect=viewportAspect;
         try{
-            JSONObject config=new JSONObject(AssetGl.text(assets,"cosmic/v"+variant+(dark?"_dark":"")+".json"));
+            JSONObject config=new JSONObject(AssetGl.text(assets,"cosmic/v"+CustomColors.layout(variant)+(dark?"_dark":"")+".json"));
             String[] names={"aod","keyguard","unlock"};
             float[][] geometry={{0,.325f,.22f,1,1},{.764f,-.206f,1.181f,.8f,.8f},{0,0,1.55f,.6f,1}};
             for(int s=0;s<3;s++){
@@ -66,6 +69,12 @@ final class CosmicMotion implements WallpaperMotion {
     private static void color(float[] values,int offset,String color){
         int c=Color.parseColor(color);values[offset]=Color.red(c)/255f;values[offset+1]=Color.green(c)/255f;
         values[offset+2]=Color.blue(c)/255f;values[offset+3]=Color.alpha(c)/255f;
+    }
+    @Override public void colors(int orb,int background){
+        if(original==null)original=new float[][]{states[0].clone(),states[1].clone(),states[2].clone()};
+        CustomColors.recolor(original,states,ORB_COLORS,ORB_BODY,orb,BACKGROUND_COLORS,background);
+        // A running transition keeps its start and simply ends on the new colors.
+        if(!transitioning)System.arraycopy(states[mode],0,values,0,SIZE);
     }
     public void follow(float x,float y){
         states[0][0]=x;states[0][1]=y;

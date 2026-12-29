@@ -166,12 +166,12 @@ final class RenderLoop {
             ((StereoRenderer)cosmic).configure(options.stereoSensitivity,options.stereoAodAnimation);
             renderedOptions=options;stereoAodAnimation=options.stereoAodAnimation;updateCosmicLifecycle();schedule();return;
         }
-        if(cosmic instanceof BubbleRenderer&&options.vivo==null&&options.cosmic==BubblePalette.VARIANT&&renderedOptions!=null&&renderedOptions.cosmic==options.cosmic
-                &&(options.bubbleColor!=renderedOptions.bubbleColor||options.bubbleBackground!=renderedOptions.bubbleBackground)
+        if(cosmic!=null&&options.vivo==null&&CustomColors.custom(options.cosmic)&&renderedOptions!=null&&renderedOptions.cosmic==options.cosmic
+                &&(options.customColor()!=renderedOptions.customColor()||options.customBackground()!=renderedOptions.customBackground())
                 &&options.cosmicKeepLock==renderedOptions.cosmicKeepLock&&options.cosmicContinuousAod==renderedOptions.cosmicContinuousAod
                 &&options.cosmicContinuousHome==renderedOptions.cosmicContinuousHome){
             // Dragging a color slider must not restart the animation or rebuild the shaders.
-            ((BubbleRenderer)cosmic).motion.colors(options.bubbleColor,options.bubbleBackground);
+            cosmic.motion().colors(options.customColor(),options.customBackground());
             renderedOptions=options;cosmicUntil=System.nanoTime()+5_000_000_000L;schedule();return;
         }
         if(vivo!=null&&vivo.updateSensitivity(options.vivo))return;
@@ -214,7 +214,7 @@ final class RenderLoop {
         if(options.cosmic!=0){
             boolean dark=(context.getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
             cosmic=WallpaperRenderer.create(context.getAssets(),options.cosmic,dark,width,height,mode,options.cosmicKeepLock,this::schedule);
-            if(options.cosmic==BubblePalette.VARIANT)((BubbleRenderer)cosmic).motion.colors(options.bubbleColor,options.bubbleBackground);
+            if(CustomColors.custom(options.cosmic))cosmic.motion().colors(options.customColor(),options.customBackground());
             if(cosmic instanceof StereoRenderer)((StereoRenderer)cosmic).configure(options.stereoSensitivity,options.stereoAodAnimation);
             if(cosmic instanceof StereoRenderer)stereoSensor=new StereoSensor(context,handler,(x,y,z,time)->{
                 if(cosmic instanceof StereoRenderer){((StereoMotion)cosmic.motion()).gyroscope(x,y,z,time);if(cosmic.motion().active())schedule();}

@@ -9,7 +9,7 @@ OpenAlive brings the continuous animations of Flyme Alive wallpapers to other ph
 ## Wallpapers and features
 
 - **Alive photo wallpapers.** Set Sail, Leave Light, Moon & Star, Light Start, Mountain and Galaxy, with your own photos. Photos can be cropped to the full screen shape with pinch, drag and reset. Leave Light supports a separate framed photo with its own crop and angle, and shows the time, date and lunar date on the AOD.
-- **Meizu live wallpapers.** The Cosmic, Phoenix, bubble, gradient, 3D and video series. This fork adds **Custom Bubbles**, a bubble wallpaper with your own bubble and background colors.
+- **Meizu live wallpapers.** The Cosmic, Phoenix, bubble, gradient, 3D and video series. This fork adds **Custom Bubbles** and **Custom Orb**, with your own main and background colors.
 - **Vivo Alive wallpapers.** Liquid, lenticular and flash card wallpapers using the original renderer, with your own media and adjustable sensor sensitivity. They pause when fully hidden.
 - **Xiaomi Alive wallpapers.** Moon, Snow Mountain, Geometry, Saturn's rings, Earth and Mars, using Xiaomi's original list, preview controls and renderer. All six are built in and are prepared the first time you tap them. Earth, Moon and Mars have five landing sites each. They follow home screen page swipes. See the [integration and test notes](docs/xiaomi-wallpapers.md).
 - **Notification light effects** (ColorOS only): briefly show the AOD, the system light, or Flyme's ring and edge lights. The ring supports presets and custom colors.

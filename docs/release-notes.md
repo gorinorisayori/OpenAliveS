@@ -1,6 +1,6 @@
-0.4.44-samsung.2: custom bubble colors and a more patient apply check. **Applying is not yet confirmed on a phone.**
+0.4.44-samsung.2: custom colors and a more patient apply check. **Applying is not yet confirmed on a phone.**
 
-- New live wallpaper **Custom Bubbles**: tap **Colors** in the editor to choose the bubble and background colors from presets, sliders or a color code. The preview follows while you choose. It uses the layout and motion of Ramune Soda; the five original bubble wallpapers are unchanged.
+- New live wallpapers **Custom Bubbles** and **Custom Orb**: tap **Colors** in the editor to choose the main and background colors from presets, sliders or a color code. The preview follows while you choose. They use the layout and motion of Ramune Soda and Nebula Green; all original wallpapers are unchanged.
 - On a Galaxy A36, 0.4.44-samsung.1 reported "Not applied" after a screen was chosen in the system preview. The editor now keeps checking for some seconds, also when the system returns early or goes to the home screen. If the app already is the wallpaper but no change is reported, it offers to use your edits. Otherwise it shows details that can be copied into a report.
 
 0.4.44-samsung.1: first build of the unofficial English and Samsung fork. **Not yet confirmed on a phone.**

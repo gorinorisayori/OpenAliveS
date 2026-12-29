@@ -78,6 +78,11 @@
     "officialVisible": false
   },
   {
+    "id": 20,
+    "name": "Custom Orb",
+    "thumbnail": "v20.png"
+  },
+  {
     "id": 101,
     "name": "Passion",
     "thumbnail": "v101.png",

@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /** Presets, three sliders and a color code. The preview follows; closing without Done restores. */
-final class BubbleColorPicker {
+final class ColorPicker {
     private static final int[] PRESETS={0xffff6fae,0xffff4d4d,0xffff9838,0xffffd53d,0xff41d67c,0xff2fc6ff,0xff3d6bff,0xff7b4dff,0xfff2f2f2,0xff202028};
     private static final String[] PRESET_NAMES={"Pink","Red","Orange","Yellow","Green","Sky blue","Blue","Purple","White","Black"};
     private final Context ui;
@@ -26,7 +26,7 @@ final class BubbleColorPicker {
 
     static void show(Context ui,OfficialDialogs dialogs,String title,int color,IntConsumer changed){
         LinearLayout content=new LinearLayout(ui);content.setOrientation(LinearLayout.VERTICAL);
-        BubbleColorPicker picker=new BubbleColorPicker(ui,content,changed);
+        ColorPicker picker=new ColorPicker(ui,content,changed);
         picker.set(color,false);
         TextView finish=new TextView(ui);finish.setText("Done");finish.setTextColor(0xff70aeff);finish.setTextSize(16);finish.setGravity(Gravity.CENTER);
         finish.setPadding(0,picker.dp(12),0,picker.dp(12));content.addView(finish,new LinearLayout.LayoutParams(-1,-2));
@@ -38,7 +38,7 @@ final class BubbleColorPicker {
         if(dialog.getWindow()!=null){dialog.getWindow().setGravity(Gravity.BOTTOM);dialog.getWindow().setDimAmount(.1f);}
     }
 
-    private BubbleColorPicker(Context ui,LinearLayout content,IntConsumer changed){
+    private ColorPicker(Context ui,LinearLayout content,IntConsumer changed){
         this.ui=ui;this.changed=changed;content.setPadding(dp(16),dp(4),dp(16),0);
         for(int line=0;line<2;line++){
             LinearLayout row=new LinearLayout(ui);

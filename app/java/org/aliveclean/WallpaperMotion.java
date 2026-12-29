@@ -7,4 +7,6 @@ interface WallpaperMotion {
     void pause();
     default void finish(){}
     boolean active();
+    /** Replaces the preset's colors; positions, sizes and timing are unchanged. */
+    default void colors(int main,int background){}
 }
