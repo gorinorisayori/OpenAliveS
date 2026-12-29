@@ -103,6 +103,9 @@ with zipfile.ZipFile(OUT/'base.apk') as base,zipfile.ZipFile(OUT/'unsigned.apk',
     for name in ['LICENSE.txt','ThirdPartyNotices.txt']:write_entry(z,'assets/licenses/onnxruntime/'+name,(ort/name).read_bytes())
 run(BT/('zipalign'+EXE),'-f','-p',RESOURCE_ALIGNMENT,OUT/'unsigned.apk',OUT/'aligned.apk')
 
+# An unset CI secret arrives as an empty variable; treat it as not configured.
+for name in ['OPENALIVE_KEYSTORE','OPENALIVE_STORE_PASSWORD','OPENALIVE_KEY_ALIAS']:
+    if not os.environ.get(name):os.environ.pop(name,None)
 local_signing=Path.home()/'.openalive-signing/signing.json'
 if 'OPENALIVE_KEYSTORE' not in os.environ and local_signing.is_file():
     signing=json.loads(local_signing.read_text(encoding='utf-8'))

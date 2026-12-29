@@ -1,25 +1,52 @@
-# OpenAlive
+# OpenAlive (English, Samsung fork)
 
-把 Flyme Alive 的连贯动画带到 ColorOS，让息屏、锁屏和桌面接起来。
-目前17.0.202支持了 301自测
-目前支持启航、留光、星月、轻启、山脉和银河，可以自选照片。选图后可按完整屏幕比例裁切，支持双指缩放、拖动和复位。留光支持独立相框照片、取景和角度调整，息屏时显示时间、日期和农历。
+> **Original project: [Maga-King/OpenAlive](https://github.com/Maga-King/OpenAlive).** The idea, the renderers' integration, the ColorOS work and nearly all of the code are by Maga-King and the OpenAlive contributors.
+>
+> This repository, [gorinorisayori/OpenAliveS](https://github.com/gorinorisayori/OpenAliveS), is an **unofficial fork** maintained by gorinorisayori and made with the help of Claude. It adds an English translation and Samsung support. It is not endorsed by Maga-King, Samsung, Meizu, Vivo, Xiaomi or OPPO. Please report problems with this fork here, not to the original author.
 
-另有魅族动态壁纸和通知光效：可以选择来通知时短暂点亮息屏、系统光效，或 Flyme 圆圈与双侧光带；圆圈支持预设和自定义颜色。
+OpenAlive brings the continuous animations of Flyme Alive wallpapers to other phones, so the always-on display (AOD), lock screen and home screen flow into each other.
 
-Vivo Alive 壁纸包含液态、趣味光栅和闪卡，复用原版渲染器；支持自选素材、传感器灵敏度和可见息屏下的动画，完全不可见时暂停。
+## Wallpapers and features
 
-小米 Alive 壁纸包含月球、雪山、几何、土星环、地球和火星，复用小米原版列表、预览控件与渲染器。六款已经内置，首次点击自动准备，无需下载、导入或安装原版应用。地球、月球和火星各有 5 个落地点。支持桌面翻页联动和原版 AOD 时钟；锁屏使用 ColorOS 时钟。详见[接入与测试记录](docs/xiaomi-wallpapers.md)。
+- **Alive photo wallpapers.** Styles such as Sail and Frame, with your own photos. Photos can be cropped to the full screen shape with pinch, drag and reset. Frame supports a separate framed photo with its own crop and angle, and shows time and date on the AOD.
+- **Meizu live wallpapers.** The Cosmic, Phoenix, bubble, gradient, 3D and video series.
+- **Vivo Alive wallpapers.** Liquid, lenticular and flash card wallpapers using the original renderer, with your own media and adjustable sensor sensitivity. They pause when fully hidden.
+- **Xiaomi Alive wallpapers.** Moon, Snow Mountain, Geometry, Saturn's rings, Earth and Mars, using Xiaomi's original list, preview controls and renderer. All six are built in and are prepared the first time you tap them. Earth, Moon and Mars have five landing sites each. They follow home screen page swipes. See the [integration and test notes](docs/xiaomi-wallpapers.md).
+- **Notification light effects** (ColorOS only): briefly show the AOD, the system light, or Flyme's ring and edge lights. The ring supports presets and custom colors.
+- **Lock screen clocks** (ColorOS only): Meizu, HyperOS and Vivo clocks inside the ColorOS lock screen editor, with adjustable font, color and effects, including Vivo glass and blur that follow the wallpaper.
 
-ColorOS 系统锁屏编辑器里也加入了魅族、澎湃和 Vivo 时钟，可调字体、颜色和效果，并支持息屏衔接与留光。新增 Vivo 玻璃与模糊效果会随壁纸实时变化。
+Every wallpaper of the original project is included.
 
-需要 **Root + LSPosed**。安装后启用模块，勾选系统框架、系统界面和壁纸与个性化（`com.oplus.wallpapers`），重启，再打开应用选择并应用壁纸。目前主要在 ColorOS 17 上适配，其他系统还需要慢慢调。
+## What works where
 
-下载：[Releases](https://github.com/Maga-King/OpenAlive/releases) · 编译：[BUILD.md](BUILD.md)
+| | Samsung (One UI) | ColorOS |
+| --- | --- | --- |
+| Apply a wallpaper | System live wallpaper preview, no root | System live wallpaper preview |
+| Lock to home transition | Yes, from public Android events | Yes, linked to SystemUI |
+| Wake transition | Starts from the AOD look when the screen turns on | Continues from the real AOD |
+| Picture on the always-on display | Samsung's own AOD stays in charge | Yes, needs root and LSPosed |
+| Clocks and notification lights | No | Yes, needs root and LSPosed |
+| Root | Never used | Needed for the AOD setup |
+| LSPosed | Optional, slightly earlier transition timing | Needed for the linked AOD |
 
-自实现代码采用 [MIT](LICENSE) 许可。**部分资产来源于魅族22FlymeOS**，官方 UI、字体、壁纸及效果素材不纳入 MIT 授权，详见[资源说明](THIRD_PARTY.md)。
+Samsung support is written for the Galaxy A36 on One UI 9 (Android 17). **It passes code and host checks but has not been confirmed on a phone yet.** Whether One UI accepts the wallpaper for the lock screen, and what its AOD shows, still has to be tested. Details and the test steps are in [docs/samsung.md](docs/samsung.md).
 
-还在持续完善。遇到问题欢迎提 Issue，带上系统版本、所选样式和复现步骤就好。
+## Install
 
-如果用着顺手，也欢迎请我喝杯奶茶。
+**Samsung:** uninstall any existing OpenAlive first, because it is signed with a different key. This deletes its settings and imported photos. Install the APK, open the app, choose a wallpaper and apply it. LSPosed is optional: enable the module for System UI only and restart System UI.
 
-<img src="docs/donate.png" alt="微信赞赏码" width="320" />
+**ColorOS:** root and LSPosed are required. Enable the module for System Framework, System UI and Wallpapers & style (`com.oplus.wallpapers`), reboot, then open the app and apply a wallpaper. The original author developed this mainly on ColorOS 17 and also reports 17.0.202 as supported.
+
+Test builds come from the [Actions page](https://github.com/gorinorisayori/OpenAliveS/actions) of this fork. Releases, if any, are on its [Releases page](https://github.com/gorinorisayori/OpenAliveS/releases). The original ColorOS builds are on [Maga-King's Releases page](https://github.com/Maga-King/OpenAlive/releases). To build it yourself, see [BUILD.md](BUILD.md).
+
+## License and credits
+
+- Self-written code is under the [MIT license](LICENSE), copyright Maga-King and OpenAlive contributors.
+- **Some assets come from Flyme OS on the Meizu 22**, and others from Vivo and Xiaomi software. Official UI, fonts, wallpapers and effect assets are not covered by the MIT license. See [THIRD_PARTY.md](THIRD_PARTY.md).
+- Parts that are still in Chinese, and why, are listed in [docs/remaining-chinese.md](docs/remaining-chinese.md).
+
+## Support the original author
+
+This donation code belongs to **Maga-King, the author of the original OpenAlive**, not to the maintainer of this fork. In their words: if you enjoy using it, you are welcome to buy them a milk tea.
+
+<img src="docs/donate.png" alt="WeChat donation code of Maga-King, the original author" width="320" />

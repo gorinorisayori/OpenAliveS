@@ -1,33 +1,49 @@
-# 编译
+# Building
 
-GitHub Actions 会在推送 `v*` 标签时编译、验证 APK，再发布 Release。手动运行默认只生成构建产物；勾选 `release` 时同时发布。
+## Test builds on GitHub
 
-发布前必须通过 `python tools/verify_release.py`：APK、SHA256SUMS、MD5SUMS 和 build-report.json 均与 `release/expected.json` 记录的本地审定文件逐字节一致。任一不同则停止发布，Actions 构建产物仍可下载分析。Actions 摘要直接显示 APK 的 MD5 和 SHA-256，无需下载 APK 即可核对；发布完整性检查仍以 SHA-256 为准。更新版本时应先完整本地构建，再更新该哈希清单。ZIP 时间戳、权限、条目顺序和压缩级别固定，报告统一 LF 换行；Rust 编译路径重映射为固定前缀。
+The workflow `Android build and release` runs for pull requests, for pushes to `main`, for `v*` tags, and by hand. Its result is the artifact `OpenAlive-arm64-v8a`, with the APK, its checksums and a build report.
 
-## 环境
+GitHub disables workflows in a new fork. Open the **Actions** tab once and press **I understand my workflows, go ahead and enable them**. To start a build by hand, choose **Android build and release**, then **Run workflow**, pick the branch and leave `release` unticked.
 
-- Ubuntu 24.04、JDK 17、Python 3.12。
-- Rust 1.96.0（由 `rust-toolchain.toml` 固定）与 `aarch64-linux-android` 目标。
-- Android SDK Platform 35、Build Tools 35.0.0、NDK 29.0.14206865。
-- Xposed API 82（仅用于编译，由脚本下载并校验）。
+### Test builds use a one-time key
 
-设置 `ANDROID_HOME`、`ANDROID_NDK_HOME`、`JAVA_HOME` 后执行：
+If the repository has no signing secret, each build creates a new key and throws it away with the build machine. Android only updates an app when the key is the same, so **uninstall the old OpenAlive before you install such a build**. This applies to the original app and to earlier test builds. Uninstalling deletes the app's settings and imported photos.
+
+To get builds that update each other, create one keystore, keep it outside the repository, and add it as the repository secrets `OPENALIVE_KEYSTORE_B64` (the file in Base64) and `OPENALIVE_STORE_PASSWORD`. The key alias must be `development`. Never commit a keystore or a password.
+
+### Releases
+
+Only `v*` tags, or a manual run with `release` ticked, publish a release. That needs the signing secret and a passing `python tools/verify_release.py`: the APK, SHA256SUMS, MD5SUMS and build-report.json must match the reviewed local build recorded in `release/expected.json`, byte for byte. If anything differs, nothing is published, and the build artifact can still be downloaded. `release/expected.json` still describes the original author's 0.4.43-preview; replace it with the hashes of a reviewed local build before the first release of this fork.
+
+The run summary shows the MD5 and SHA-256 of the APK, so you can compare them without downloading it. ZIP timestamps, permissions, entry order and compression level are fixed, reports use LF line endings, and Rust build paths are mapped to a fixed prefix.
+
+## Requirements
+
+- Ubuntu 24.04, JDK 17, Python 3.12.
+- Rust 1.96.0 (pinned in `rust-toolchain.toml`) with the `aarch64-linux-android` target.
+- Android SDK Platform 35, Build Tools 35.0.0, NDK 29.0.14206865.
+- Xposed API 82, only for compiling. The script downloads and verifies it.
+
+Set `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`, then run:
 
 ```sh
 rustup target add aarch64-linux-android
 python3 tools/build_release.py
 ```
 
-结果在 `dist/`。脚本从 Java 和 Rust 源码编译宿主与渲染库，重新编译 UI 资源；魅族官方 UI 的预编译 DEX 位于 `vendor/flyme/`，不是本项目从源码编译的部分。
+The result is in `dist/`. The script compiles the host app and the render library from Java and Rust sources and recompiles the UI resources. The prebuilt DEX of Meizu's official UI is in `vendor/flyme/`; this project does not compile it from source.
 
-未配置签名时会创建本地开发密钥。正式构建使用 `OPENALIVE_KEYSTORE`、`OPENALIVE_STORE_PASSWORD`、`OPENALIVE_KEY_ALIAS`（默认 `development`）；密钥不会进入仓库。GitHub 工作流通过仓库 Secrets 注入同一把密钥，方便覆盖安装。
+Without a configured key, the script creates a local development key in `local/`, which git ignores. Later builds on the same computer reuse it, so they can update each other. Set `OPENALIVE_KEYSTORE`, `OPENALIVE_STORE_PASSWORD` and `OPENALIVE_KEY_ALIAS` (default `development`) to use another key.
 
-本机未显式设置 `OPENALIVE_KEYSTORE` 时，脚本优先读取用户目录 `.openalive-signing/signing.json` 的 `keystore`、`alias`、`password`。该目录位于仓库外，仅当前用户和 SYSTEM 可读；无需把密码写入构建命令。Windows 构建使用 JDK/Android SDK 处理资源与 Java，自动调用默认 WSL 的 `~/.cargo/bin/cargo` 和 `~/android-ndk-r29` 编译 Rust。
+If `OPENALIVE_KEYSTORE` is not set, the script first looks for `keystore`, `alias` and `password` in `.openalive-signing/signing.json` in your home directory. Keep that folder readable only by you. This way no password appears in a build command. On Windows, the script uses the Windows JDK and Android SDK for resources and Java, and calls `~/.cargo/bin/cargo` and `~/android-ndk-r29` in the default WSL distribution for Rust.
 
-Vivo 主体分割离线运行：固定的 U2NetP 模型位于 `app/assets/vivo/models/`，ONNX Runtime Android 的 Java 与 arm64 原生库位于 `vendor/onnxruntime/`。构建校验来源清单中的 SHA-256、原生库 16 KB 页对齐，并打包许可证；用户图片不上传到服务端。
+## Bundled components
 
-资源表以未压缩形式存储并按 4096 字节对齐，签名后再次检查。安装包包含 Flyme 9 浪流、深潜、涟漪原始视频，MP4 保持未压缩以供 AssetManager.openFd 解码；Vivo 光栅支持用户自选图片和视频。
+Vivo subject segmentation runs offline. The pinned U2NetP model is in `app/assets/vivo/models/`, and the Java classes and arm64 library of ONNX Runtime Android are in `vendor/onnxruntime/`. The build checks the SHA-256 values in the source lists and the 16 KB page alignment of the native libraries, and packs the licenses. User images are never uploaded.
 
-小米超级壁纸的列表和预览使用 `app/assets/xiaomi/ui.apk` 中的原版控件，构建会校验所有保留文件。需要重新生成时执行 `python tools/import_xiaomi_ui.py ThemeManager.apk 场景APK目录`，再执行 `python tools/import_xiaomi_packs.py 场景APK目录`。输入版本固定并校验原包；目录内应有 `moon.apk`、`snowmountain.apk`、`geometry.apk`、`saturn.apk`、`earth.apk` 和 `mars.apk`。
+Resource tables are stored uncompressed and aligned to 4096 bytes, and checked again after signing. The APK contains the original Flyme 9 videos The Wave, Deep Diving and The Ripple. MP4 files stay uncompressed so that `AssetManager.openFd` can decode them. Vivo lenticular wallpapers accept your own images and videos.
 
-六个场景以共享的 XZ 数据块内置，首次使用自动还原原包。构建逐块解压并校验六个完整 APK 的 SHA-256，保留原始签名、ZIP 布局和全部素材；新鲜检出可直接编译，不需要本地反编译目录。XZ for Java 1.12 的固定原版源码位于 `vendor/xz/`，编译其 Java 8 部分，不引入额外原生库。`.xz` 块在最终 APK 内保持 STORED，避免再次压缩增加体积与首用开销。
+The list and preview of the Xiaomi super wallpapers use the original controls in `app/assets/xiaomi/ui.apk`, and the build verifies every file kept in it. To regenerate them, run `python tools/import_xiaomi_ui.py ThemeManager.apk SCENE_APK_FOLDER`, then `python tools/import_xiaomi_packs.py SCENE_APK_FOLDER`. The input versions are pinned and the original packages are verified. The folder must contain `moon.apk`, `snowmountain.apk`, `geometry.apk`, `saturn.apk`, `earth.apk` and `mars.apk`.
+
+The six scenes are stored as shared XZ blocks and restored to the original packages on first use. The build decompresses every block and verifies the SHA-256 of the six complete APKs, keeping their signatures, ZIP layout and all assets. A fresh checkout compiles directly, without a local decompiled folder. The pinned original source of XZ for Java 1.12 is in `vendor/xz/`; only its Java 8 part is compiled and no extra native library is added. The `.xz` blocks stay STORED in the final APK, which avoids a second compression that would add size and slow down the first use.
