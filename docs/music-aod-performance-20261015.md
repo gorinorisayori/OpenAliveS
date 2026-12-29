@@ -1,110 +1,110 @@
-# 音乐锁屏进入全景 AOD 的卡顿调查（2026-10-15）
+# Stutter when a music lock screen enters panoramic AOD (2026-10-15)
 
-已实现一个待设备验证的减负方案：当官方全屏不透明音乐背景完全覆盖动态壁纸时，只暂停其下方的壁纸渲染；开始淡出、解锁或失去可靠覆盖条件时恢复。尚未证明它消除了原生显示提交阻塞，不能宣称卡顿已修复。生产时钟代码、已验收的 0.4.33 缩放、歌词与布局行为保持现状。0.4.34 的壁纸集成本身不能作为此问题已解决的依据。
+A load reduction that still needs device verification is in place: when the official full-screen opaque music background fully covers the live wallpaper, only the wallpaper rendering underneath is paused. It resumes when the background starts to fade, on unlock, or when the cover is no longer certain. This is not proven to remove the native display commit block, so the stutter must not be called fixed. The production clock code, the accepted 0.4.33 scaling, and the lyrics and layout behavior are unchanged. The wallpapers added in 0.4.34 are not evidence that this problem is solved.
 
-已确认：这次复现包含明显的渲染队列等待，以及一次约 75 ms 的原生 DRM 显示提交阻塞。时钟 Java 测量、布局和绘制录制耗时很小；没有发现它在这次转场中反复布局或运行自定义时钟弹簧。尚未确认：DRM 阻塞由 GPU 输入 fence、显示驱动/面板、刷新率或亮度切换中的哪一项触发；也没有原生时钟的同条件对照，不能据此证明本模块完全无关。
+Confirmed: this reproduction contains a clear render queue wait and one native DRM display commit block of about 75 ms. Java measuring, layout and draw recording of the clock take very little time; no repeated layout and no custom clock spring was found in this transition. Not confirmed: whether the DRM block is triggered by a GPU input fence, the display driver/panel, or a refresh rate or brightness switch. There is also no comparison with the native clock under the same conditions, so this does not prove that the module is completely unrelated.
 
-## 材料和范围
+## Material and scope
 
-- `build/music-aod-20261015/reproduction-logcat.txt`：完整复现日志。
-- 同目录 `reproduction-gfxinfo.txt`、`reproduction.perfetto-trace`、`trace-summary.json`。
-- 同目录 `clock-render-chain.json`：本报告关键 SQL 和查询结果；`clock-perf-evidence.json` 为前期查询。
-- 官方 SystemUI APK：`build/black-wake/SystemUI.apk`。本次只反编译读取了 `PlatformBlurManagerImpl.java`、`OplusPanoramicAodCoreStartable.java`、`OplusKgdImmersiveController.java`，输出在复现目录。
-- 官方时钟源码：`build/lyric-clock/stock/sources/com/oplus/keyguard/clock/`。
+- `build/music-aod-20261015/reproduction-logcat.txt`: full reproduction log.
+- In the same folder: `reproduction-gfxinfo.txt`, `reproduction.perfetto-trace`, `trace-summary.json`.
+- In the same folder, `clock-render-chain.json`: key SQL and results of this report; `clock-perf-evidence.json` holds earlier queries.
+- Official SystemUI APK: `build/black-wake/SystemUI.apk`. Only `PlatformBlurManagerImpl.java`, `OplusPanoramicAodCoreStartable.java` and `OplusKgdImmersiveController.java` were decompiled and read this time, with output in the reproduction folder.
+- Official clock source: `build/lyric-clock/stock/sources/com/oplus/keyguard/clock/`.
 
-分析窗口使用 Perfetto `ts` 范围 `12879418000000..12880250000000`，约为设备日志 `12:52:10.148..10.980`。所有耗时为 wall time，slice 可以包含等待；父子 slice 的总和不能当作独立 CPU 开销相加。
+The analysis window uses the Perfetto `ts` range `12879418000000..12880250000000`, about `12:52:10.148..10.980` in the device log. All durations are wall time, and a slice may include waiting. Parent and child slices must not be added up as separate CPU cost.
 
-## 日志时间轴
+## Log timeline
 
-| 设备时间 | 事件 |
+| Device time | Event |
 | --- | --- |
-| 12:52:10.148 | 电源键进入睡眠流程。 |
-| 10.164 | `SmoothTransitionController` KEYGUARD → PANORAMIC_AOD；音乐黑色蒙层比例从 0 到 0.5；`OplusPanoramicAodCoreStartable.isPanoramicAod=true`。 |
-| 10.167 | 外层插件收到 `uiState=5, clockSize=2`，仍为音乐沉浸时钟。 |
-| 10.177 | 原生 `PanoramicScreenAnim` 开始，duration=720 ms。 |
-| 10.181 | 时钟状态尺寸仍为 size=2；natural big=873、top=320、expected=1452、widgets=0。 |
-| 10.182 | 官方 `OplusKgdImmersiveController` 因壁纸 surface/矩阵更新重新挂接音乐背景 surface。此日志本身不证明创建新窗口或执行重布局。 |
-| 10.201–10.205 | Dreaming 开始；原生请求保持屏幕 ON 3000 ms；进入全景 AOD 亮度渐变，亮度策略从自动亮度转为 Doze。 |
-| 约 10.214–10.289 | HAL 提交线程的 `DRMAtomicReq::Commit::` 持续 75.432 ms。 |
-| 10.237–10.239 | `setAodIsInShow=true`、刷新 AOD 时间、重复 state=5/size=2。模块会去重相同状态和尺寸。 |
-| 10.267 | 官方 `onFinishedGoingToSleep` 明确记录 `shouldUpdateUi=true`，允许全景 AOD 界面更新。 |
-| 10.631 | 官方通知全景 AOD progress 动画结束。 |
-| 10.904 | 原生面板转场结束，clockScale=0.9。 |
-| 12:52:13.201 起 | 屏幕进入 DOZE。 |
-| 12:52:18.213–18.215 | 官方 Seedling 将 `shouldUpdateUi=false`；AOD repository 发出 `(isPanoramicAod=true, shouldUpdateUi=false)`；平台调用 `pauseBlur`，`com.oplus.blur` 确认暂停 NotificationShade 采样。 |
+| 12:52:10.148 | The power key starts the sleep flow. |
+| 10.164 | `SmoothTransitionController` KEYGUARD → PANORAMIC_AOD; the black music layer goes from 0 to 0.5; `OplusPanoramicAodCoreStartable.isPanoramicAod=true`. |
+| 10.167 | The outer plugin receives `uiState=5, clockSize=2`, still the immersive music clock. |
+| 10.177 | The native `PanoramicScreenAnim` starts, duration=720 ms. |
+| 10.181 | The clock state size is still size=2; natural big=873, top=320, expected=1452, widgets=0. |
+| 10.182 | The official `OplusKgdImmersiveController` attaches the music background surface again because the wallpaper surface/matrix changed. This log alone does not prove a new window or a new layout. |
+| 10.201–10.205 | Dreaming starts; a native request keeps the screen ON for 3000 ms; the panoramic AOD brightness ramp starts, and the brightness policy moves from automatic to Doze. |
+| about 10.214–10.289 | `DRMAtomicReq::Commit::` on the HAL commit thread lasts 75.432 ms. |
+| 10.237–10.239 | `setAodIsInShow=true`, AOD time refresh, repeated state=5/size=2. The module drops repeated equal states and sizes. |
+| 10.267 | The official `onFinishedGoingToSleep` clearly records `shouldUpdateUi=true`, allowing panoramic AOD UI updates. |
+| 10.631 | The official code reports the end of the panoramic AOD progress animation. |
+| 10.904 | The native panel transition ends, clockScale=0.9. |
+| from 12:52:13.201 | The screen enters DOZE. |
+| 12:52:18.213–18.215 | The official Seedling sets `shouldUpdateUi=false`; the AOD repository emits `(isPanoramicAod=true, shouldUpdateUi=false)`; the platform calls `pauseBlur`, and `com.oplus.blur` confirms that sampling of NotificationShade is paused. |
 
-实际睡眠动画窗口没有 `onStyleWidgetsMorphologyChanged`、`onClockExpectedHeightChange`，没有 ShaderCache 刷屏、GC 或 Choreographer skipped 日志。之前其他时间段的 ShaderCache 日志不能拿来归因此次复现。
+The actual sleep animation window has no `onStyleWidgetsMorphologyChanged`, no `onClockExpectedHeightChange`, and no flood of ShaderCache, GC or Choreographer skipped logs. ShaderCache logs from other periods cannot explain this reproduction.
 
-## Perfetto 已证实的等待链
+## Wait chain proven by Perfetto
 
-SystemUI PID=5351，主线程 tid=5351，RenderThread tid=5707；SurfaceFlinger PID/tid=5857；显示 HAL PID=5596；模糊服务 PID=8866（日志确认是 `com.oplus.blur`），Capture tid=9164。
+SystemUI PID=5351, main thread tid=5351, RenderThread tid=5707; SurfaceFlinger PID/tid=5857; display HAL PID=5596; blur service PID=8866 (the log confirms `com.oplus.blur`), Capture tid=9164.
 
-| Slice ID / 起点 ts | 工作 | 耗时 |
+| Slice ID / start ts | Work | Duration |
 | --- | --- | --- |
-| 50284 / 12879476985044 | SystemUI `Choreographer#doFrame` | 27.747 ms，其中 `postAndWait` 为 21.490 ms |
-| 50492 / 12879480184992 | RenderThread `DrawFrames` | 23.851 ms，其中 `queueBuffer` 为 21.960 ms |
-| 51198 / 12879483970878 | HAL 提交线程 6022 `DRMAtomicReq::Commit::` | 75.432 ms；线程在其中休眠 75.192 ms |
+| 50284 / 12879476985044 | SystemUI `Choreographer#doFrame` | 27.747 ms, of which `postAndWait` is 21.490 ms |
+| 50492 / 12879480184992 | RenderThread `DrawFrames` | 23.851 ms, of which `queueBuffer` is 21.960 ms |
+| 51198 / 12879483970878 | HAL commit thread 6022 `DRMAtomicReq::Commit::` | 75.432 ms; the thread sleeps for 75.192 ms of it |
 | 52264 / 12879499786867 | SF `HwcPresentOrValidateDisplay 0` | 60.679 ms |
-| 52266 → 52267 | SF → HAL 主线程 5596 的同步 Binder | 60.583 ms；HAL 主线程休眠 59.485 ms |
-| 52460 → 52462 | `com.oplus.blur` Capture → SF binder 线程 6193 | 57.308 ms |
-| 52463 / 12879505359263 | 该 Binder 内的 `captureLayers` | 55.864 ms；SF binder 线程休眠 55.583 ms |
-| 54907 / 12879561003430 | 同一请求实际进入 `captureScreenshot` | 0.211 ms |
+| 52266 → 52267 | Synchronous Binder call SF → HAL main thread 5596 | 60.583 ms; the HAL main thread sleeps for 59.485 ms |
+| 52460 → 52462 | `com.oplus.blur` Capture → SF binder thread 6193 | 57.308 ms |
+| 52463 / 12879505359263 | `captureLayers` inside this Binder call | 55.864 ms; the SF binder thread sleeps for 55.583 ms |
+| 54907 / 12879561003430 | The same request really enters `captureScreenshot` | 0.211 ms |
 
-唤醒顺序进一步支持此链：提交线程 6022 先唤醒 HAL 主线程 5596；5596 返回并唤醒 SF 主线程；SF 主线程再唤醒截图 binder 线程 6193。截图请求开始时，DRM 和 HWC 阻塞已经存在。因此“单次截图约 56 ms”主要反映它在等合成线程，不能直接当作截图/GPU 算法用了 56 ms，更不能据此认定截图造成了那次 75 ms 显示阻塞。
+The order of wakeups supports this chain further: commit thread 6022 wakes the HAL main thread 5596; 5596 returns and wakes the SF main thread; the SF main thread wakes the capture binder thread 6193. The DRM and HWC blocks already exist when the capture request starts. "One capture takes about 56 ms" therefore mainly shows that it waits for the composition thread. It must not be read as 56 ms of capture or GPU work, and it does not show that the capture caused the 75 ms display block.
 
-该窗口有 43 次 `captureLayers`，确实会产生额外合成负载。SystemUI RenderThread 也录制了两种原生 `GradientBlur radius(69.782005x69.782005)`，尺寸为 1440×744 和 1440×1384，各 20 次；这些 CPU slice 很短，不能表示真实 GPU 执行耗时。GPU completion 等待最长 36.743 ms。FrameTimeline 存在 NotificationShade Buffer Stuffing 与 SurfaceFlinger Stuffing，和队列等待相符。
+This window has 43 `captureLayers` calls, which do add composition load. The SystemUI RenderThread also recorded two native `GradientBlur radius(69.782005x69.782005)`, sized 1440×744 and 1440×1384, 20 times each. These CPU slices are short and do not show the real GPU time. The longest GPU completion wait is 36.743 ms. FrameTimeline shows NotificationShade Buffer Stuffing and SurfaceFlinger Stuffing, which matches queue waiting.
 
-这份轨迹的 `gpu_slice` 为 0，也没有 DRM/SDE/DSI/GPU/fence 内核事件，缺少进一步区分输入 GPU fence 与显示驱动等待所需的证据。75 ms 原生提交阻塞是已证实的卡顿组成部分，底层触发原因仍未定位。
+This trace has `gpu_slice` = 0 and no DRM/SDE/DSI/GPU/fence kernel events, so there is not enough evidence to separate an input GPU fence from a display driver wait. The 75 ms native commit block is a proven part of the stutter; its trigger is still unknown.
 
-继续核对发现，壁纸 PID4248 同段 `eglSwapBuffers` 为 81.054 ms，`queueBuffer` 为 80.563 ms，GPU completion1608 等待 87.541 ms；SF presentFence343 等待 82.339 ms，结束都接近上述 DRM 提交完成。这支持跨生产者的 fence/提交停顿，不能把壁纸 GPU completion 的 wall time 直接当作 shader 执行时间。
+A further check found that, in the same part, wallpaper PID4248 has `eglSwapBuffers` of 81.054 ms, `queueBuffer` of 80.563 ms, and a wait of 87.541 ms for GPU completion1608. SF waits 82.339 ms for presentFence343. All end close to the completion of the DRM commit above. This supports a fence/commit stall across producers; the wall time of the wallpaper's GPU completion must not be taken directly as shader time.
 
-## 已实现的壁纸覆盖减负
+## Implemented: less work while the wallpaper is covered
 
-官方 `OplusKgdImmersiveController` 的音乐 host 是黑色背景的全屏 FrameLayout，使用全屏 SurfaceControlViewHost 挂到壁纸上。因此它稳定且完全不透明时，其下方动态壁纸仍提交帧属于可避免的工作。原轨迹 .832 s 窗口内壁纸有 78 次 GPU completion，表明它仍持续渲染。
+The music host of the official `OplusKgdImmersiveController` is a full-screen FrameLayout with a black background, attached to the wallpaper through a full-screen SurfaceControlViewHost. While it is stable and fully opaque, frames submitted by the live wallpaper underneath are avoidable work. In the .832 s window of the original trace the wallpaper has 78 GPU completions, so it kept rendering.
 
-新增 `ColorOsImmersiveBackdrop` 只观察官方状态，通过现有认证 Binder 的独立消息通知壁纸。必须同时满足：当前选中本模块壁纸、currentImmersiveType=2、MUSIC_VIEW、state=4（ENTERED）、KEYGUARD/PANORAMIC_AOD 且 keyguard 可见、host 已附着/可见、背景 OPAQUE、宽高等于显示尺寸、host 与父 surface 有效、两层 alpha 精确为 1、没有 pipeline crossfade。任何反射失败都恢复渲染并停止该优化。
+The new `ColorOsImmersiveBackdrop` only observes the official state and informs the wallpaper through a separate message on the existing authenticated Binder. All of these must hold: a wallpaper of this module is selected, currentImmersiveType=2, MUSIC_VIEW, state=4 (ENTERED), KEYGUARD/PANORAMIC_AOD with a visible keyguard, the host is attached and visible, the background is OPAQUE, width and height equal the display size, the host and parent surfaces are valid, both layers have an alpha of exactly 1, and there is no pipeline crossfade. Any reflection failure resumes rendering and stops this optimization.
 
-开始淡出、释放音乐 surface、pipeline crossfade、旋转或解锁时先解除覆盖；host 布局/附着改变后重新验证；SystemUI 断连/替换 owner 时接收端解除覆盖；重连重放当前状态。普通锁屏没有有效 MUSIC_VIEW/currentType2/state4，不会暂停。覆盖状态仅通过认证 Binder 发送，去重后才跨进程；不改系统 blur 启停，不移除/隐藏壁纸 surface，防止连同其上的官方音乐子 surface 一起隐藏。
+The cover is lifted first when a fade starts, the music surface is released, or a pipeline crossfade, rotation or unlock happens. It is checked again after the host's layout or attachment changes. The receiver lifts the cover when SystemUI disconnects or the owner is replaced, and a reconnect replays the current state. A normal lock screen has no valid MUSIC_VIEW/currentType2/state4 and is never paused. The cover state is sent only through the authenticated Binder, after removing duplicates. System blur is not started or stopped, and the wallpaper surface is neither removed nor hidden, because that would also hide the official music surface attached to it.
 
-`ImmersiveBackdropPolicyTest` 覆盖退出、未进入、非音乐、非锁屏、不透明/尺寸/有效性失败与淡出 alpha/NaN 条件。`tools/check_layout.py` 全部通过，新增 Hook、Bridge、SceneChannel 已通过独立 Android javac。仍需设备确认日志出现 `Native music backdrop covered=true/false`，并验证覆盖时 AliveGL 停止提交、淡出/解锁/旋转/断连时恢复；设备结果应由实际采集补充。
+`ImmersiveBackdropPolicyTest` covers leaving, not entered, non-music, non-lock-screen, failed opacity/size/validity, and fading alpha/NaN. `tools/check_layout.py` passes in full, and the new hook, bridge and SceneChannel passed a standalone Android javac. A device still has to confirm that the log shows `Native music backdrop covered=true/false`, that AliveGL stops submitting while covered, and that it resumes on fade, unlock, rotation and disconnect. Device results should be added from an actual capture.
 
-## 为什么当前不建议改时钟状态或禁用模糊
+## Why changing the clock state or disabling blur is not recommended now
 
-主线程 5351 在分析窗口内，`NativeOfficialClockFaces` 的绘制录制仅 1 次，耗时 0.062 ms。`measure` 9 次，最长 1.983 ms；`layout` 7 次，最长 1.265 ms；主线程全部 `Record View#draw()` 98 次，最长 1.813 ms。这不支持“时钟每帧重建/重布局导致卡顿”的判断。一次 `measure()` 调用还可能命中 Android 缓存，不能只数源码调用次数推算实际测量开销。
+On main thread 5351 in the analysis window, `NativeOfficialClockFaces` records drawing only once, for 0.062 ms. There are 9 `measure` calls, at most 1.983 ms; 7 `layout` calls, at most 1.265 ms; and 98 `Record View#draw()` calls in total, at most 1.813 ms. This does not support "the clock is rebuilt or laid out every frame and causes the stutter". A `measure()` call may also hit Android's cache, so the real cost cannot be derived from the number of calls in the source.
 
-`NativeOriginalClockPlugin` 对重复状态去重，size=2 的 KEYGUARD→PANORAMIC_AOD 保持同一个 immersed view。`NativeClockSceneTransition.start()` 遇到 `previous==incoming` 立即完成，这次没有创建模块时钟弹簧。日志 `coloringType=2`，模块对该沉浸场景关闭自身材质。
+`NativeOriginalClockPlugin` drops repeated states, and KEYGUARD→PANORAMIC_AOD with size=2 keeps the same immersed view. `NativeClockSceneTransition.start()` finishes at once when `previous==incoming`, so no module clock spring was created here. The log shows `coloringType=2`, for which the module turns off its own material in this immersive scene.
 
-`NativeOfficialClockFaces` 确实把私有官方实例初始化为 uiState=2/size=2，并没有随外层状态切换而转发 uiState=5。但官方 `digital/domain/state/SceneKt.resolveScene()` 对 `(2,2)`、`(5,2)` 都返回 `KEYGUARD_IMMERSED`；`StateUtil.isKeyguardUiLayout()` 接受 2 和 5；`DigitalClockColorCoordinator` 的音乐沉浸 mask 分支对两者都返回 WHITE。因此它不是从普通锁屏场景漏切到另一套 AOD 视图的情况。补充状态/wakefulness 生命周期转发可以另行作为正确性议题，但当前没有证据它能消除渲染等待，且会触及已验收歌词/几何行为，不能冒充已验证的性能修复。
+`NativeOfficialClockFaces` does initialize its private official instance with uiState=2/size=2 and does not forward uiState=5 when the outer state changes. However, the official `digital/domain/state/SceneKt.resolveScene()` returns `KEYGUARD_IMMERSED` for both `(2,2)` and `(5,2)`; `StateUtil.isKeyguardUiLayout()` accepts 2 and 5; and the music immersive mask branch of `DigitalClockColorCoordinator` returns WHITE for both. It is therefore not a missed switch from a normal lock scene to another AOD view. Forwarding state and wakefulness could be a separate correctness topic, but there is no evidence that it would remove the render wait, and it would touch the accepted lyrics and geometry behavior. It must not be presented as a proven performance fix.
 
-官方 `PlatformBlurManagerImpl.updatePlatformBlurState()` 的门控为：
+The gate in the official `PlatformBlurManagerImpl.updatePlatformBlurState()` is:
 
-- `isPanoramicAod && shouldUpdateUi` 时允许模糊更新。
-- `isPanoramicAod && !shouldUpdateUi` 时调用 pause（音量模糊另有其原生保护）。
-- 其 AOD callback 只重新计算此门控；它不以 720 ms 面板动画完成为暂停条件。
+- `isPanoramicAod && shouldUpdateUi`: blur updates are allowed.
+- `isPanoramicAod && !shouldUpdateUi`: pause is called (volume blur has its own native protection).
+- Its AOD callback only recomputes this gate; the end of the 720 ms panel animation is not a pause condition.
 
-`OplusPanoramicAodCoreStartable` 把官方通知插件提供的 `shouldUpdateUi` 广播给平台模糊服务。完整日志显示 18.215 的 pause 与此协议吻合，不是“动画结束了但我方漏调用 pause”。本项目没有 hook `PlatformBlurManagerImpl`、`OplusPanoramicAodCoreStartable`、`pauseWindowBlur` 或 `resumeWindowBlur`；新增的 `OplusKgdImmersiveController` Hook 只观察覆盖条件。`ColorOsBridge` 的全景背景 mask、壁纸 fade 和屏幕窗口适配也没有改写上述 repository 的 `shouldUpdateUi`。这些事实排除了直接拦截 pause 的实现；仍不能排除其他壁纸/合成设置间接增加渲染负担。
+`OplusPanoramicAodCoreStartable` passes `shouldUpdateUi` from the official notification plugin to the platform blur service. The full log shows that the pause at 18.215 follows this protocol; it is not "the animation ended but we failed to call pause". This project has no hook on `PlatformBlurManagerImpl`, `OplusPanoramicAodCoreStartable`, `pauseWindowBlur` or `resumeWindowBlur`, and the new `OplusKgdImmersiveController` hook only observes the cover condition. The panoramic background mask, wallpaper fade and screen window adaptation in `ColorOsBridge` do not rewrite `shouldUpdateUi` in that repository either. These facts rule out a direct interception of pause. They still do not rule out that other wallpaper or composition settings add render load indirectly.
 
-官方音乐背景本身使用全屏 `SurfaceControlViewHost` 挂到壁纸 surface，并监听壁纸 surface、缩放和 offset 变化重新挂接。它与私有官方时钟实例是不同的渲染对象。匿名层 `#9120` 的具体身份尚未可靠确认，不能把它直接等同于时钟或某个第三方插件。
+The official music background itself uses a full-screen `SurfaceControlViewHost` attached to the wallpaper surface and attaches again when the wallpaper surface, scale or offset changes. It is a different render object from the private official clock instance. The identity of the anonymous layer `#9120` is not reliably confirmed and must not be equated with the clock or a third-party plugin.
 
-## 可验证的下一步
+## Next steps that can be verified
 
-已实现上述覆盖减负，下一步由负责设备的主任务执行同条件对照：
+With the cover optimization in place, the main task responsible for the device should run comparisons under the same conditions:
 
-1. 相同壁纸、音乐、歌词、颜色、亮度、刷新率和通知列表，只切换官方原生时钟与本模块时钟，各复现至少 3 次。对齐电源键/面板动画起点，比较 DRM commit 最大值与分布、SF HWC 等待、SystemUI queueBuffer、慢帧比例。保留完整日志和轨迹。
-2. 相同本模块时钟，分别开启/关闭音乐沉浸场景；再使用静态与当前动态壁纸对照。由此区分官方音乐背景/模糊负载、动态壁纸负载与私有时钟实例，而不是一口气关闭系统 blur。
-3. 若只有模块时钟复现，增加临时只读计数/trace：官方实例 `onClockStateChanged`、`setWallpaperBitmap`、几何 callback、`requestLayout`，以及原生 repository 的 `isPanoramicAod/shouldUpdateUi`。只有观察到异常更新/不同门控后，再设计最小代码修复。
-4. 若官方原生时钟同样出现长 DRM commit，补采 GPU render stages、fence 与可用 DRM/SDE 内核事件，检查亮度/VRR 切换与输入 fence 等待。现有轨迹不足以给出驱动级修复。
+1. With the same wallpaper, music, lyrics, color, brightness, refresh rate and notification list, switch only between the official native clock and this module's clock, at least 3 times each. Align the start of the power key and panel animation, and compare the maximum and distribution of DRM commits, the SF HWC wait, SystemUI queueBuffer and the share of slow frames. Keep the full log and trace.
+2. With the same module clock, turn the immersive music scene on and off, then compare a static wallpaper with the current live wallpaper. This separates the load of the official music background and blur, the live wallpaper and the private clock instance, instead of turning off all system blur at once.
+3. If only the module clock reproduces it, add temporary read-only counters or traces: `onClockStateChanged`, `setWallpaperBitmap`, geometry callbacks and `requestLayout` of the official instance, and `isPanoramicAod/shouldUpdateUi` of the native repository. Design a minimal code fix only after seeing abnormal updates or a different gate.
+4. If the official native clock also shows long DRM commits, capture GPU render stages, fences and available DRM/SDE kernel events, and check brightness/VRR switches and input fence waits. The existing trace is not enough for a driver-level fix.
 
-采集模板为 `build/music-aod-20261015/perfetto-music-aod.pbtxt`，12 s/64 MB，包含主线程/渲染 atrace、FrameTimeline、GPU render stages 与候选 fence/DRM/SDE 事件。先读取设备 `/sys/kernel/tracing/available_events`（必要时 `/sys/kernel/debug/tracing/available_events`），按实际事件名称调整模板；不存在的事件与未提供的 GPU data source 不能计为成功采到。开始采集后保留约 2 s 稳定音乐锁屏，再按电源键，留到 AOD 稳定。每次保存完整 logcat 与壁纸/时钟配置；比较同一时钟下优化前后，再做官方时钟对照。
+The capture template is `build/music-aod-20261015/perfetto-music-aod.pbtxt`, 12 s/64 MB, with main thread and render atrace, FrameTimeline, GPU render stages and candidate fence/DRM/SDE events. Read `/sys/kernel/tracing/available_events` on the device first (or `/sys/kernel/debug/tracing/available_events` if needed) and adjust the template to the real event names. Events that do not exist and GPU data sources that are not provided must not be counted as captured. After the capture starts, keep about 2 s of a steady music lock screen, then press the power key and wait until AOD is stable. Save the full logcat and the wallpaper and clock configuration each time. Compare before and after the optimization with the same clock, then with the official clock.
 
-不建议在 AOD 转场开始或 720 ms 后硬 pause 系统 blur；它会越过官方 `shouldUpdateUi` 协议，可能冻结仍在更新的通知、歌词/音乐背景或壁纸效果。可以在明确的临时实验中测试其影响，但不能在没有对照证据时发布为修复。
+A hard pause of system blur at the start of the AOD transition or after 720 ms is not recommended. It would bypass the official `shouldUpdateUi` protocol and could freeze notifications, lyrics, the music background or wallpaper effects that are still updating. Its effect can be tested in a clearly temporary experiment, but it must not be released as a fix without comparison evidence.
 
-## 复核 SQL
+## SQL for review
 
-使用 `from perfetto.trace_processor import TraceProcessor` 打开上述轨迹。`clock-render-chain.json` 保存了完整查询和原始结果。以下为最短复核入口：
+Open the trace above with `from perfetto.trace_processor import TraceProcessor`. `clock-render-chain.json` holds the full queries and raw results. The shortest entry points for a review are:
 
 ```sql
--- 提交、Binder、截图各层级，避免重复累计父子耗时。
+-- Levels of commit, Binder and capture, without counting parents and children twice.
 SELECT s.id,s.ts,s.dur/1e6 AS ms,s.name,t.tid,p.pid,s.parent_id
 FROM slice s
 JOIN thread_track tt ON tt.id=s.track_id
@@ -113,10 +113,10 @@ LEFT JOIN process p USING(upid)
 WHERE s.id IN (51198,52264,52266,52267,52460,52462,52463,52464,54907)
 ORDER BY s.ts;
 
--- 同步 Binder 对应关系。
+-- Matching synchronous Binder calls.
 SELECT * FROM flow WHERE slice_out IN (52266,52460);
 
--- 休眠/运行状态与唤醒者；waker_utid 标在被唤醒后的状态上。
+-- Sleep/run states and who woke the thread; waker_utid is on the state after the wakeup.
 SELECT s.ts,s.dur/1e6 AS ms,s.state,t.tid,w.tid AS waker_tid
 FROM thread_state s
 JOIN thread t USING(utid)
@@ -125,7 +125,7 @@ WHERE t.tid IN (6022,5596,5857,6193)
   AND s.ts BETWEEN 12879483000000 AND 12879562000000
 ORDER BY s.ts;
 
--- 主线程测量/布局/官方时钟录制。
+-- Measure/layout/official clock recording on the main thread.
 SELECT s.name,COUNT(*) AS n,MAX(s.dur)/1e6 AS max_ms
 FROM slice s
 JOIN thread_track tt ON tt.id=s.track_id
@@ -137,4 +137,4 @@ WHERE t.tid=5351
 GROUP BY s.name;
 ```
 
-时间换算使用本轨迹 clock snapshot：`REALTIME(ns) = ts + (1792039893936944074 - 12843206995579)`；日志显示为设备本地时区 UTC+8。
+Time conversion uses the clock snapshot of this trace: `REALTIME(ns) = ts + (1792039893936944074 - 12843206995579)`. The log shows the device's local time zone, UTC+8.

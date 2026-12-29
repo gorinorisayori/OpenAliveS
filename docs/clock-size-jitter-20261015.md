@@ -1,136 +1,136 @@
-# 歌词退出／音乐通知时钟大小抽动
+# Clock size jitter after leaving lyrics or with music notifications
 
-## 现场与官方链路
+## Observation and the official chain
 
-设备仅 `3B1F4UE5MS13HQRR`。现场日志保存在忽略的 `build/clock-size-jitter`，没有新增常驻调试日志。
+Only device `3B1F4UE5MS13HQRR` was used. The logs are in the ignored `build/clock-size-jitter`; no permanent debug log was added.
 
-`full-logcat.txt` 的 09:26:21.422–.431：退出歌词后先收到 size=1，组件随后回报 `cardOccupiedRows=1, originCardOccupiedRows=0`，小钟高度变成906，大钟仍为873；系统把大钟高度改成2147483327，并下发size=0。原始行数补齐后大钟恢复1241，系统再次计算是否缩小。
+`full-logcat.txt`, 09:26:21.422 to .431: after leaving lyrics, size=1 arrives first, then the widgets report `cardOccupiedRows=1, originCardOccupiedRows=0`. The small clock height becomes 906 while the large clock is still 873; the system changes the large clock height to 2147483327 and sends size=0. Once the original row count arrives, the large clock returns to 1241 and the system decides again whether to shrink.
 
-通过本地 `build/black-wake/SystemUI.apk` 定向反编译三类到 `build/clock-size-jitter/stock-systemui`：
+Three classes were decompiled from the local `build/black-wake/SystemUI.apk` to `build/clock-size-jitter/stock-systemui`:
 
-- `KeyguardStyleClockCallback.onClockLayoutCalculated` 先读取小钟高度，再解析同包的大钟参数。
-- `KeyguardStyleClockControllerImpl.access$extractBigClockLayoutParams` 检查 `bigCur==0 || bigMin>bigCur || bigCur<=smallHeight`。条件成立时写入 `Integer.MAX_VALUE-bigClockTop`，本机就是2147483327。因此该数字是宿主的无效尺寸标记，不是已经证实的浮点／测量溢出。
-- `KeyguardClockSizeChangeWrapper.pluginClockSize` 根据系统内部尺寸状态与 `suppressSmallSizeDeliver` 决定对插件发送0或1。播放器／通知是否让时钟变小由实际剩余高度决定，不单看通知数量。
-- 官方 `StyleWidgetState` 允许行数回调瞬态不一致；本项目此前同步上报每次回调，从而暴露了这个无效组合。下面的避让保护是本项目适配，不声称原版存在同样的 max 校正。
+- `KeyguardStyleClockCallback.onClockLayoutCalculated` reads the small clock height first and then parses the large clock parameters of the same bundle.
+- `KeyguardStyleClockControllerImpl.access$extractBigClockLayoutParams` checks `bigCur==0 || bigMin>bigCur || bigCur<=smallHeight`. If true, it writes `Integer.MAX_VALUE-bigClockTop`, which is 2147483327 on this phone. The number is therefore the host's marker for an invalid size, not a proven floating point or measurement overflow.
+- `KeyguardClockSizeChangeWrapper.pluginClockSize` decides whether to send 0 or 1 to the plugin from the system's internal size state and `suppressSmallSizeDeliver`. Whether a player or notification makes the clock small depends on the height that is really left, not only on the number of notifications.
+- The official `StyleWidgetState` allows row callbacks to be inconsistent for a moment. This project used to report every callback synchronously, which exposed this invalid combination. The protection below is an adaptation of this project; it does not claim that the original has the same max correction.
 
-该无效值也有合法用途：官方 `BaseClockImpl`、`GalleryClockImpl` 不提供独立大钟参数，宿主会稳定采用小钟布局。因此原生横排大小尺寸相同的三方模板不应被强行补造1像素“大钟”。全款回归检查的是组件行数瞬态不能改变既定的大钟可用性，允许这些模板始终采用小钟规则。
+The invalid value also has a legitimate use: the official `BaseClockImpl` and `GalleryClockImpl` provide no separate large clock parameters, and the host then steadily uses the small clock layout. A third-party template whose large and small horizontal sizes are natively equal must therefore not be given an artificial large clock that is 1 pixel taller. The regression over all styles checks that a momentary row count does not change the established availability of the large clock, and allows these templates to follow the small clock rule all the time.
 
-## 修复
+## Fix
 
-`NativeClockWidgetBridge.occupiedRows(true)` 用 `max(originalRows, occupiedRows)` 计算大钟避让。保留两种原始行数，等待正常后续回调；两者都回到0时仍清空。现场数值变为大钟873+368=1241，小钟538+368=906，满足宿主约束。
+`NativeClockWidgetBridge.occupiedRows(true)` uses `max(originalRows, occupiedRows)` for the space the large clock keeps free. Both raw row counts are kept, waiting for the normal later callback, and are cleared when both return to 0. The observed values become 873+368=1241 for the large clock and 538+368=906 for the small one, which satisfies the host.
 
-逐帧回归另外复现了同一帧歌词→大钟→小钟的中断错误：第一段还未绘制，第二段已从隐藏的大钟读取尺寸，造成小钟起始缩放1.6099815，矩形扩大到1091×829，超过歌词／小钟两个可见端点。
+The frame-by-frame regression also reproduced an interruption error with lyrics → large → small in the same frame: before the first part was drawn, the second already read the size from the hidden large clock. The small clock then started at a scale of 1.6099815, and its rectangle grew to 1091×829, beyond both visible end points (lyrics and small clock).
 
-`NativeClockSceneTransition.capture()` 在仍等待首次pre-draw时保留原屏幕起点；已经绘制的动画仍捕获当前可见位置。只有“新过渡替代旧过渡”的路径丢弃旧完成回调，避免旧场景在新状态提交前同步结算；其他cancel调用保持原语义。
+`NativeClockSceneTransition.capture()` keeps the original screen start while still waiting for the first pre-draw; an animation that has already been drawn still captures the current visible position. Only the path "a new transition replaces an old one" drops the old completion callback, so that the old scene does not settle synchronously before the new state is committed. Other cancel calls keep their meaning.
 
-未更改uiState=5的既有AOD适配，也未猜测修改官方尺寸抑制策略。官方按请求场景查询数字边界的协议与当前模块仍有差异，但本次INTMAX根因已被宿主源码确认，未把未证实的差异混入补丁。
+The existing AOD adaptation of uiState=5 was not changed, and the official size suppression was not changed by guessing. The official protocol for querying digit bounds by requested scene still differs from this module. The INTMAX root cause was confirmed by the host source, so the unproven difference was not mixed into this patch.
 
-## 验证
+## Verification
 
-新 `NativeClockJitterInstrumentation` 在独立Activity逐帧测试，不修改当前系统时钟配置：
+The new `NativeClockJitterInstrumentation` tests frame by frame in a standalone activity and does not change the system's current clock configuration:
 
-- 未修复包重放1/0行数，确定失败于 `bigCur=873, smallClockHeight=906`：`baseline-unlocked.log`。
-- 只修行数后，同一帧转场确定失败于1.61倍缩放：`baseline-transition.log`。
-- 两处修复后通过HyperOS手绘和Flyme代表款，共837个绘制帧、76次布局回调：`fixed-tests.log`，标记 `NATIVE_CLOCK_JITTER_OK`。
-- 覆盖完整转场、同帧重定向、8ms重定向、中途反向、小钟state5→state2唤醒及唤醒中断；检查每次尺寸上报、有限坐标、过渡范围和最终恢复。
+- The unfixed package, replaying rows 1/0, fails reliably at `bigCur=873, smallClockHeight=906`: `baseline-unlocked.log`.
+- With only the row fix, the same-frame transition fails reliably at the 1.61× scale: `baseline-transition.log`.
+- With both fixes, HyperOS Doodle and a representative Flyme style pass with 837 drawn frames and 76 layout callbacks: `fixed-tests.log`, marker `NATIVE_CLOCK_JITTER_OK`.
+- Covered: full transitions, redirection in the same frame, redirection after 8 ms, reversal halfway, waking the small clock from state5 to state2 and interrupting it. Each reported size, finite coordinates, the transition range and the final restore are checked.
 
-全款及官方实例回归日志：`all-clocks.log`。实际歌词页面和真实黑屏双击仍需安装后重启SystemUI再验收，不能由独立窗口测试替代。
+The regression log of all styles and the official instance is `all-clocks.log`. The real lyrics page and a real double tap on a black screen still have to be checked after installing and restarting SystemUI; a standalone window test does not replace this.
 
-## 唤醒时祖先缩放引起的 1 像素波动
+## 1-pixel change caused by ancestor scaling during wake
 
-安装 0.4.32 后的真实验收还发现：SystemUI 外层唤醒缩放为 0.9 时，大钟内容高度在 873／874 之间变化。原先通过全局矩阵再乘祖先逆矩阵计算局部内容边界，浮点误差经过 floor／ceil 后使固有高度增加 1 像素，正好跨过下面记录的 1562 阈值。
+The real check after installing 0.4.32 also found that the large clock content height changes between 873 and 874 while the outer SystemUI wake scale is 0.9. The local content bounds were computed through the global matrix multiplied by the inverse of the ancestor's matrix. After floor/ceil, the floating point error added 1 pixel to the intrinsic height, just crossing the 1562 threshold recorded below.
 
-`NativeHyperOsFace.map()` 改为只累计数字控件到目标祖先之间的局部矩阵、位置和父级滚动，最终只映射一次矩形。保留内部旋转／缩放；不包含目标祖先及更外层动画，也不修改取整规则或人为增加误差容限。
+`NativeHyperOsFace.map()` now accumulates only the local matrices, positions and parent scrolling between a digit control and the target ancestor, and maps the rectangle once at the end. Inner rotation and scaling are kept. The target ancestor and the animations outside it are not included, and neither the rounding rule nor an error tolerance was changed.
 
-`local-geometry-unlocked.log`：独立真实窗口通过 2 款、939 帧、176 次布局回调；测试覆盖外层 0.9／0.95／1／0.99 缩放、分数位移及反复大小钟切换，要求内容尺寸与基线精确相等。此前 `local-geometry-tests.log` 的 frames=0 是测试窗口被锁屏遮挡，未当作产品几何失败或成功证据。本轮结果仍不能替代安装到 SystemUI 后的真实验收。
+`local-geometry-unlocked.log`: a standalone real window passed 2 styles, 939 frames and 176 layout callbacks. The test covers outer scales of 0.9/0.95/1/0.99, fractional translations and repeated switching between large and small, and requires the content size to equal the baseline exactly. The earlier `local-geometry-tests.log` has frames=0 because the test window was covered by the lock screen, and was not used as evidence for or against the geometry. These results still do not replace a real check in SystemUI.
 
-## 官方通知／播放器尺寸策略复核
+## Review of the official size policy for notifications and players
 
-以下结论来自指定设备的本地 APK。宿主源码根目录记为 `S=build/clock-size-jitter/stock-systemui`；时钟插件源码根目录记为 `C=build/lyric-clock/stock/sources/com/oplus/keyguard/clock`。这些反编译产物在忽略目录中，行号用于本地复核，不表示所有 ColorOS 版本均采用相同策略。
+The findings below come from the local APK of the designated device. The host source root is `S=build/clock-size-jitter/stock-systemui`, and the clock plugin source root is `C=build/lyric-clock/stock/sources/com/oplus/keyguard/clock`. These decompiled files are in ignored folders. Line numbers are for local review and do not mean that all ColorOS versions use the same policy.
 
-### 可见通知先决定内部大小，剩余空间再决定插件大小
+### Visible notifications decide the internal size first, then the remaining space decides the plugin size
 
-官方存在两个连续决策层，不能把日志里的内部 `ClockSize.SMALL` 直接等同于插件收到 `clockSize=0`。
+The original has two consecutive decisions. The internal `ClockSize.SMALL` in the log is not the same as the plugin receiving `clockSize=0`.
 
-| 环节 | 已确认行为 | 源码位置 |
+| Step | Confirmed behavior | Source |
 | --- | --- | --- |
-| 可见内容 | `hasVisibleNotifications()` 为 `StackedNotificationEx.isAnyNotificationVisibleForClock().value` 或可见的 Oplus Seedling 播放器卡片；判断对象是供时钟布局使用的可见状态，不是系统通知总数 | `S/NotificationPanelViewController.java:3266` |
-| 普通常规布局 | 可见内容存在时选内部 SMALL，否则 LARGE，并经 `KeyguardClockInteractor.setClockSize()` 写入 repository | `S/NotificationPanelViewController.java:4296`、`S/KeyguardClockInteractor.java:145` |
-| 分栏布局 | 除可见内容外，还考虑 `hasActiveMedia()`；当 `mDozing && getAlwaysOn()` 时，该 active media 条件本身不强制 SMALL | `S/NotificationPanelViewController.java:4297` |
-| ColorOS 扩展态 | VM 组合 repository 大小、通知扩展态和 suppress 标志；扩展态 `newState=0` 沿用 repository，`1` 强制内部 LARGE，`2` 强制 IMMERSED | `S/OplusKeyguardClockViewModel.java:128`、`S/ClockSizeFlow.java:58` |
-| 插件尺寸 | 内部 LARGE→1；IMMERSED→2；SMALL 且 `suppressSmallSizeDeliver=false`→0；SMALL 且该标志为 true→1 | `S/KeyguardClockSizeChangeWrapper.java:95` |
+| Visible content | `hasVisibleNotifications()` is `StackedNotificationEx.isAnyNotificationVisibleForClock().value` or a visible Oplus Seedling player card. It uses the visible state for the clock layout, not the total number of notifications | `S/NotificationPanelViewController.java:3266` |
+| Normal layout | With visible content the internal size is SMALL, otherwise LARGE, written to the repository through `KeyguardClockInteractor.setClockSize()` | `S/NotificationPanelViewController.java:4296`, `S/KeyguardClockInteractor.java:145` |
+| Split layout | Besides visible content it also considers `hasActiveMedia()`. With `mDozing && getAlwaysOn()`, active media alone does not force SMALL | `S/NotificationPanelViewController.java:4297` |
+| ColorOS extension state | The VM combines the repository size, the notification extension state and the suppress flag. `newState=0` keeps the repository value, `1` forces internal LARGE, `2` forces IMMERSED | `S/OplusKeyguardClockViewModel.java:128`, `S/ClockSizeFlow.java:58` |
+| Plugin size | Internal LARGE→1; IMMERSED→2; SMALL with `suppressSmallSizeDeliver=false`→0; SMALL with the flag true→1 | `S/KeyguardClockSizeChangeWrapper.java:95` |
 
-因此，可见通知或可见播放器卡片会先让常规通知面板选择内部 SMALL；ColorOS 仍可能保留插件大钟1，让其在通知上方可用的空间内显示。歌词等沉浸扩展态另走2，不等同普通播放器卡片。
+A visible notification or player card therefore first makes the normal notification panel choose internal SMALL. ColorOS may still keep the plugin's large clock 1 and show it in the space above the notifications. Immersive extension states such as lyrics use 2 and are not the same as a normal player card.
 
-`KeyguardStyleClockControllerImpl.onClockExpectedHeightChange()` 在 `S/KeyguardStyleClockControllerImpl.java:3383` 计算：
+`KeyguardStyleClockControllerImpl.onClockExpectedHeightChange()` computes in `S/KeyguardStyleClockControllerImpl.java:3383`:
 
 ```text
 expectedClockHeight = screenHeight - notificationHeight - keyguardBottomPadding - clockBottomMargin
 ```
 
-随后 `sendExpectedClockHeight$default()` 的核心比较在同文件2664行：`enterSmallClock = expectedClockHeight <= bigClockMinHeight + bigClockTop`。当内部大小不是 LARGE 时，条件成立会将 suppress 设为 false，允许发小钟0；剩余高度严格大于该阈值时将 suppress 设为 true，内部 SMALL 也会映射成插件1。内部已是 LARGE 时同样将 suppress 设为 true。等号属于小钟分支，源码没有为这个比较提供1像素容差或滞回区间。
+The core comparison of `sendExpectedClockHeight$default()` is on line 2664 of the same file: `enterSmallClock = expectedClockHeight <= bigClockMinHeight + bigClockTop`. If the internal size is not LARGE and the condition is true, suppress is set to false and the small clock 0 may be sent. If the remaining height is strictly greater than the threshold, suppress is set to true and internal SMALL also maps to plugin 1. Internal LARGE also sets suppress to true. Equality belongs to the small clock branch, and the source has no 1-pixel tolerance or hysteresis for this comparison.
 
-这条结论适用于现场走到的常规默认锁屏分支。低高斯能力设备会跳过部分 expected/suppress 更新；非默认锁屏、解锁时采用桌面尺寸，以及扩展沉浸态也各有分支，不宜概括成所有场景都按同一个条件切换。黑屏双击从全景 AOD 回到锁屏时，也没有“只要仍有通知就强制0”的额外规则：`S/KeyguardStyleClockControllerImpl.java:413` 重新取当前 VM 状态，随后按包装器结果下发。
+This applies to the normal default lock screen branch seen on the device. Devices with low Gaussian blur capability skip some of the expected/suppress updates. A non-default lock screen, using the home size during unlock, and the immersive extension state each have their own branches, so not every scene switches by the same condition. There is also no extra rule "force 0 while any notification remains" when a double tap on a black screen returns from panoramic AOD to the lock screen: `S/KeyguardStyleClockControllerImpl.java:413` reads the current VM state again and sends the wrapper's result.
 
-### 本次1562像素边界允许稳定显示大钟
+### The 1562-pixel limit here allows a steady large clock
 
-后续真实验收 `acceptance.log` 的 09:49:02.831–.832 另记录了与行数错误不同的1像素翻转。通知占用高度为1102，屏幕高度3168，底部预留424，钟与通知间距80，因此 `expectedClockHeight=1562`；`bigClockTop=320`。
+The later real check in `acceptance.log`, 09:49:02.831 to .832, recorded a 1-pixel flip that is different from the row count error. Notifications take 1102, the screen height is 3168, the bottom reserve 424 and the space between clock and notifications 80, so `expectedClockHeight=1562`; `bigClockTop=320`.
 
-| 上报 bigMin | bigMin+top | 比较结果 | 内部 SMALL 对插件的结果 |
+| Reported bigMin | bigMin+top | Comparison | Result of internal SMALL for the plugin |
 | ---: | ---: | --- | --- |
-| 1242 | 1562 | `1562 <= 1562` | suppress=false，0 |
-| 1241 | 1561 | `1562 > 1561` | suppress=true，1 |
+| 1242 | 1562 | `1562 <= 1562` | suppress=false, 0 |
+| 1241 | 1561 | `1562 > 1561` | suppress=true, 1 |
 
-日志在第一组参数下打印 `enterSmallClock=true`，紧接第二组打印 false，同时记录唤醒祖先 `clockScale=0.9`。需要消除的是动画／坐标换算引入的固有高度波动；不能为了保证验收时始终看到小钟而改变官方不等号、抬高 bigMin 或强制所有通知场景使用0。若真实固定大钟内容873加组件368，稳定得到1241，那么现场确实比官方阈值多1像素，官方允许保留大钟1；“存在通知”本身不能证明这个最终结果错误。
+The log prints `enterSmallClock=true` for the first set and false right after it for the second, with the wake ancestor at `clockScale=0.9`. What must go is the change of the intrinsic height caused by animation and coordinate conversion. It would be wrong to change the official inequality, raise bigMin or force 0 for every notification just to see a small clock in a check. If the real fixed large clock content of 873 plus 368 for widgets steadily gives 1241, there is really 1 pixel more than the official threshold, and the original allows the large clock 1. "A notification exists" alone does not prove this result wrong.
 
-### 尺寸回调、INTMAX与项目适配的边界
+### Size callback, INTMAX and the limits of the adaptation
 
-`C/common/callback/KeyguardStyleHostCallbackWrapper.java:156` 同时上报小钟 `clockHeight/clockTop`、独立歌词钟参数和大钟 bundle。宿主 `S/KeyguardStyleClockCallback.java:107` 先更新小钟高度，111行再解析大钟；`S/KeyguardStyleClockControllerImpl.java:2218` 用 `bigCur==0 || bigMin>bigCur || bigCur<=smallHeight` 判断没有可采用的独立大钟参数，并写入 `Integer.MAX_VALUE-bigClockTop`。2269行重新发送 expectedHeight、请求通知布局更新，回调自身还会在 `S/KeyguardStyleClockCallback.java:126` 请求重排时钟和通知。
+`C/common/callback/KeyguardStyleHostCallbackWrapper.java:156` reports the small clock's `clockHeight/clockTop`, the separate lyrics clock parameters and the large clock bundle together. The host's `S/KeyguardStyleClockCallback.java:107` updates the small height first and parses the large clock on line 111. `S/KeyguardStyleClockControllerImpl.java:2218` uses `bigCur==0 || bigMin>bigCur || bigCur<=smallHeight` to decide that there are no usable separate large clock parameters and writes `Integer.MAX_VALUE-bigClockTop`. Line 2269 sends expectedHeight again and requests a notification layout update, and the callback itself requests a new layout of clock and notifications in `S/KeyguardStyleClockCallback.java:126`.
 
-这个 sentinel 本身是合法协议结果。`C/base/BaseClockImpl.java:692`、`C/gallery/GalleryClockImpl.java:584` 明确传入空大钟 bundle；默认参数包装器把它保留为 null，宿主便稳定走上述回退。`S/KeyguardStyleClockControllerImpl.java:2987` 的 `getClockHeightAndTop()` 在该路径选择小钟高度和顶部。所以 HyperOS `classic.horizontal` 原版大小钟天然等高时，应允许一直使用该回退；不能用 `big=small+1` 制造不存在的大钟，也不能将“所有模板必须 big>small”作为通用断言。本次问题是行数瞬态令原来可用的大钟突然进入、随后退出该回退。
+This sentinel is a legitimate result of the protocol. `C/base/BaseClockImpl.java:692` and `C/gallery/GalleryClockImpl.java:584` explicitly pass an empty large clock bundle; the default parameter wrapper keeps it as null, and the host steadily takes the fallback above. `getClockHeightAndTop()` in `S/KeyguardStyleClockControllerImpl.java:2987` chooses the small height and top on this path. The original HyperOS `classic.horizontal`, whose large and small clocks naturally have the same height, should be allowed to use this fallback all the time. `big=small+1` must not be used to create a large clock that does not exist, and "every template must have big>small" is not a valid general assertion. The problem here was a momentary row count that made a usable large clock enter this fallback suddenly and leave it again.
 
-0.4.32 现场版本与原版的相关差异如下（后续适配见下节）：
+Related differences between 0.4.32 as seen on the device and the original (later adaptations are in the next section):
 
-- 官方 `C/digital/domain/model/logic/StyleConfigLogic.java:819` 接受 showing/origin 两种行数，437行原样写入状态，没有 max 校正；`C/digital/util/ext/StyleWidgetExKt.java:237` 分别用它们计算小钟和大钟组件占位。项目此前在每次 `onWidgetDataRowChanged` 中同步上报几何，暴露了 `showing=1, origin=0` 的短暂组合；`NativeClockWidgetBridge.occupiedRows(true)` 的 max 是本项目对同步上报的保护，且保留了原始记录。
-- 官方 digital 插件在 `C/digital/DigitalClockImpl.java:1633` 接收 expectedHeight，再由 model 调整可变字体及布局；大钟当前高度和最小高度可以不同。项目固定尺寸外厂脸在 `app/java/org/aliveclean/NativeOriginalClockPlugin.java:347` 诚实地将 Cur/Min 都报为该脸实际高度加组件占位，没有实现原版的可变字体压缩。宿主因而在这一固定高度阈值处决定0或1，不能直接照搬原版大钟的数值阈值。
-- 项目数字边界、外部动画矩形与固有布局高度属于不同用途。现场唤醒祖先有缩放，局部裁切／测量不应因屏幕坐标往返及取整而从1241变成1242；后续几何修复应验证父级缩放期间上报值稳定，并保留真实的本地高度。日志证明了1像素跨界，不能仅凭该日志宣称真实 SystemUI 问题已经修复或验收完成。
+- The official `C/digital/domain/model/logic/StyleConfigLogic.java:819` accepts the two row counts showing/origin and writes them unchanged on line 437, without a max correction. `C/digital/util/ext/StyleWidgetExKt.java:237` uses them separately for the widget space of the small and large clocks. This project used to report geometry synchronously in every `onWidgetDataRowChanged`, exposing the short combination `showing=1, origin=0`. The max in `NativeClockWidgetBridge.occupiedRows(true)` protects this project's synchronous reports and keeps the raw records.
+- The official digital plugin receives expectedHeight in `C/digital/DigitalClockImpl.java:1633` and lets the model adjust the variable font and layout; the current and minimum heights of the large clock may differ. For fixed-size vendor faces, `app/java/org/aliveclean/NativeOriginalClockPlugin.java:347` honestly reported Cur and Min as the actual height of the face plus widget space, without the original's variable font compression. The host therefore decided between 0 and 1 at this fixed height, and the original's numeric threshold cannot be copied directly.
+- This project's digit bounds, outer animation rectangle and intrinsic layout height have different purposes. With a scaled wake ancestor, local cropping and measuring must not change 1241 to 1242 through a round trip of screen coordinates and rounding. A later geometry fix should verify that reported values are stable during parent scaling and keep the real local height. The log proves the 1-pixel crossing, but it alone does not show that the real SystemUI problem is fixed or accepted.
 
-在已核对的这条 ColorOS 插件链路中，没有发现“有任意通知就强制插件0”的设置。AOSP 的 `lockscreen_use_double_line_clock` 由 `S/KeyguardClockRepositoryImpl.java:63` 监听，`S/ClockSizePolicy.java:45` 可使 `KeyguardClockInteractor` 的 selected 输出恒为 SMALL；但 ColorOS VM 在128行直接读取 repository 的动态大小流，绕过该 selected 输出。不能据此承诺修改这个键会让本机三方时钟在所有通知场景强制缩小，本轮也未修改该设置。
+In the reviewed ColorOS plugin chain, no setting "force plugin 0 when any notification exists" was found. AOSP's `lockscreen_use_double_line_clock` is watched by `S/KeyguardClockRepositoryImpl.java:63`, and `S/ClockSizePolicy.java:45` can make the selected output of `KeyguardClockInteractor` always SMALL. The ColorOS VM, however, reads the repository's dynamic size flow directly on line 128 and bypasses that output. It cannot be promised that changing this key would shrink third-party clocks in every notification scene on this phone, and this round did not change it.
 
-## 0.4.33 可用高度适配
+## Adaptation to the available height in 0.4.33
 
-`NativeOriginalClockPlugin` 接收 `onClockExpectedHeightChange`，将屏幕底部坐标扣除固定顶部与实际组件占位。`NativeAdaptiveClockFace` 保持厂商视图自然测量，按剩余空间等比缩放内部画面，外包装独立承载场景转场。自然 min／cur 端点不随当前视觉比例变化，避免布局反馈循环。歌词期间缓存预算；转场中更新预算时在重新测量前捕获当前画面并重新定向，隐藏大钟的预算变化不重启其他场景。
+`NativeOriginalClockPlugin` receives `onClockExpectedHeightChange` and subtracts the fixed top and the actual widget space from the bottom coordinate. `NativeAdaptiveClockFace` keeps the natural measurement of the vendor view, scales the inner picture proportionally to the remaining space, and lets the outer wrapper carry the scene transition separately. The natural min/cur end points do not follow the current visual scale, which avoids a layout feedback loop. The budget is cached during lyrics. When it changes during a transition, the current picture is captured before measuring again and the transition is redirected; a budget change of a hidden large clock does not restart other scenes.
 
-最小数字行高调用本机官方 `TextFontHeightUtil.getMinClockHeight`，根据实际数字叶节点是否分行选择横／纵规则，不采用固定缩放系数。厂商数字行高无法可靠识别时保留固定尺寸；已经小于官方最低行高的款式也不继续缩小。本方案等比缩放原画面，日期与装饰会同比变化；它不是官方可变字体逐元素排版的复制实现。组件本身不缩放，材质继续绑定原厂商 face。
+The minimum digit line height comes from the phone's official `TextFontHeightUtil.getMinClockHeight`, with the horizontal or vertical rule chosen by whether the actual digit leaf nodes are on separate lines, instead of a fixed scale factor. If the vendor's digit line height cannot be recognized reliably, the size stays fixed. A style that is already below the official minimum is not shrunk further. This scales the original picture proportionally, so date and decorations change with it; it does not copy the official per-element layout with variable fonts. Widgets are not scaled, and materials stay bound to the original vendor face.
 
-验证记录：
+Verification record:
 
-- `adaptive-all-clocks-final.log`：补全原版 TimeView 单基线字体度量后，63 款及三个官方外层宿主对照通过。43 款在本机测得可缩放区间，20 款保持固定尺寸；每款检查中间预算、恢复原尺寸、自然端点稳定和歌词/AOD场景。TimeView 的小时、分钟原本是独立控件，取原 paint 副本测0–9，不用双行合并高度冒充数字行高。
-- `retarget-tests.log`：三家代表款、2007 帧、414 次布局回调通过，包含动画途中缩小→无限空间→再次缩小的重定向。
-- `clipping-effects-v3.log`：官方外层容器中的三款、15 次硬件转场、402 个裁剪检查帧通过，同时验证玻璃材质和调色实际像素。这是独立进程中的官方容器测试，仍不能替代真实 SystemUI 验收。
-- 硬件探针发现本机官方颜色控制器新增折叠参数。`NativeClockMaterialBootstrap` 优先调用新签名并使用官方默认 false，旧版保留原签名；只有方法不存在时回退，调用异常不会被吞掉。
+- `adaptive-all-clocks-final.log`: after completing the single-baseline font metrics of the original TimeView, 63 styles and three official outer hosts pass the comparison. 43 styles have a measurable scaling range on this phone and 20 keep a fixed size. For each, an intermediate budget, the return to the original size, stable natural end points and the lyrics/AOD scenes are checked. Hours and minutes of TimeView are separate controls; digits 0 to 9 are measured with a copy of the original paint, and the combined height of two lines is not used as the digit line height.
+- `retarget-tests.log`: representative styles of three vendors pass 2007 frames and 414 layout callbacks, including a redirection from shrinking to unlimited space and to shrinking again during an animation.
+- `clipping-effects-v3.log`: three styles, 15 hardware transitions and 402 frames checked for clipping pass in the official outer container, also verifying actual pixels of the glass material and coloring. This is a test of the official container in a standalone process and still does not replace a real SystemUI check.
+- The hardware probe found that the phone's official color controller has a new fold parameter. `NativeClockMaterialBootstrap` prefers the new signature with the official default false and keeps the old one for older versions. It falls back only if the method does not exist; exceptions from the call are not swallowed.
 
-## 测试动画底边截断的像素对照
+## Pixel comparison of the clipped bottom edge in the test animation
 
-用户观察到独立测试中的数字底部偶尔被直边裁掉。`NativeClockPixelClippingInstrumentation` 固定真实 spring 第 2／5 个可见帧，在黑／白／黑背景下 PixelCopy，用原数字叶节点遮罩检查完全缺失的内部像素，同时确认几何与重复黑底截图稳定。没有为了通过测试修改任何容器裁剪标志。
+The user saw that the bottom of the digits was sometimes cut off in a straight line in the standalone test. `NativeClockPixelClippingInstrumentation` holds the 2nd and 5th visible frame of the real spring and takes PixelCopy on black, white and black backgrounds. It uses a mask of the original digit leaf nodes to find completely missing inner pixels, and confirms that the geometry and repeated captures on black are stable. No container clipping flag was changed to make the test pass.
 
-`pixel-clipping.log` 共 10 组：两种宿主各测自然大钟端点、大→小两帧、大→歌词两帧。旧 direct wrap_content 宿主的四个中间画面均缺像素，底界与 `root` 从大钟收缩到目标内容后的边界吻合；官方安装包宿主的五组全部为 0 缺失、0 不稳定。
+`pixel-clipping.log` has 10 groups. Each of two hosts is tested with the natural large clock end point, two frames of large→small and two frames of large→lyrics. In the old direct wrap_content host, all four intermediate pictures have missing pixels, and the lower edge matches the bounds of `root` after shrinking from the large clock to the target content. In the host of the official package, all five groups have 0 missing and 0 unstable pixels.
 
-| 固定姿态 | 旧 direct 宿主缺失像素 | 官方宿主缺失像素 |
+| Fixed pose | Missing pixels, old direct host | Missing pixels, official host |
 | --- | ---: | ---: |
-| 大→小，第2帧 | 49053 | 0 |
-| 大→小，第5帧 | 27750 | 0 |
-| 大→歌词，第2帧 | 117983 | 0 |
-| 大→歌词，第5帧 | 67250 | 0 |
+| Large→small, frame 2 | 49053 | 0 |
+| Large→small, frame 5 | 27750 | 0 |
+| Large→lyrics, frame 2 | 117983 | 0 |
+| Large→lyrics, frame 5 | 67250 | 0 |
 
-证据保存于忽略目录 `build/clock-size-jitter/pixel-evidence`，包括实际截图、遮罩、缺失像素图、逐行CSV及完整裁剪链。该次探针返回 FAILED 是它正确检出了作为对照的旧 direct 路径，不能写成整轮通过。常规 jitter 测试窗口现改为与官方 `KeyguardClockPluginContainer` 相同的全屏 root，clockContainer 仍按真实内容占高。官方容器的独立硬件对照通过不代表所有实际 SystemUI 场景都已验收。
+The evidence is in the ignored folder `build/clock-size-jitter/pixel-evidence`: actual screenshots, masks, images of missing pixels, CSV per line and the full clipping chain. This probe returned FAILED because it correctly detected the old direct path used for comparison, so the round must not be described as fully passed. The normal jitter test window now uses the same full-screen root as the official `KeyguardClockPluginContainer`, and clockContainer still takes the height of its real content. A passed hardware comparison in the official container does not mean that every real SystemUI scene has been checked.
 
-全屏测试窗口回归 `fullscreen-jitter.log`：三款、1996 帧、414 次布局回调通过；完整 trace 没有 `GEOMETRY_CLIP_RISK`。像素对照中的旧 direct fixture 保留，用于明确复现原测试条件。
+Regression with the full-screen test window, `fullscreen-jitter.log`: three styles, 1996 frames and 414 layout callbacks pass, and the full trace has no `GEOMETRY_CLIP_RISK`. The old direct fixture is kept in the pixel comparison to reproduce the original test condition.
 
-## 安装记录
+## Install record
 
-0.4.33-preview（versionCode 49）完整构建与 `verify_release.py` 通过，仅覆盖安装到 `3B1F4UE5MS13HQRR`。设备 base.apk 与本地 APK 的 SHA256 均为 `1c091365c2be088cb20e47c23dd83281189ecba56b50be2c4644130cbbfaa9b6`。已按用户本任务授权重启 SystemUI，旧 PID 32625、新 PID 5351。`acceptance-0.4.33.log` 为 120 秒限时日志，采集已自动结束。未上传 GitHub，未发布。
+The full build of 0.4.33-preview (versionCode 49) and `verify_release.py` passed. It was installed over the old version only on `3B1F4UE5MS13HQRR`. The device's base.apk and the local APK have the same SHA256: `1c091365c2be088cb20e47c23dd83281189ecba56b50be2c4644130cbbfaa9b6`. SystemUI was restarted as permitted by the user for this task, old PID 32625, new PID 5351. `acceptance-0.4.33.log` is a log limited to 120 seconds, and the capture has ended. Nothing was uploaded to GitHub or released.
 
-用户实机先确认“不抽了”和“锁屏歌词页面时钟OK”，随后明确验收“保持现在这样就行……现在这个版本完全好了”。本轮修复验收完成，不实施额外的“有通知就强制略缩”策略。现场通知占用1102后可用底边1562，原大钟及组件底边1561，因此该次保持原尺寸符合协议；空间进一步收紧时使用已经接入的连续适配。
+On the phone the user first confirmed "no more jitter" and "the clock on the lock screen lyrics page is OK", then clearly accepted it: "just keep it like this... this version is completely fine now". The fix is accepted, and no extra policy "always shrink a little with notifications" is added. With notifications taking 1102, the usable bottom edge was 1562 and the bottom of the large clock with widgets 1561, so keeping the original size follows the protocol. When the space gets tighter, the continuous adaptation that is already in place is used.
 
-最后复核：官方 `ClockScalePanelMap` 的0.9来自面板展开比例，`OplusPanelKeyguardAnimControllerImpl` 的0.9来自全景息屏动画。该缩放作用于本项目 root，未发现项目重置它；不能将其误写为“任意通知必缩0.9”。此次后续研究只新增忽略目录中的反编译证据，没有改变已验收生产源码。
+Final review: the 0.9 in the official `ClockScalePanelMap` comes from the panel expansion ratio, and the 0.9 in `OplusPanelKeyguardAnimControllerImpl` from the panoramic AOD animation. This scale applies to this project's root, and nothing in the project was found to reset it. It must not be described as "any notification shrinks to 0.9". The later research only added decompiled evidence in ignored folders and did not change the accepted production source.

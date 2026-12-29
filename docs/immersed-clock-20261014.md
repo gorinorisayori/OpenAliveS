@@ -1,48 +1,48 @@
-# ColorOS 官方歌词时钟
+# The official ColorOS lyrics clock
 
-## 原版依据
+## What the original does
 
-从授权主力机 `3B1F4UE5MS13HQRR` 的 `/system_ext/app/KeyguardPersonalityClocks/KeyguardPersonalityClocks.apk` 拉取并使用 jadx 1.5.5 分析。本地输出在 `build/lyric-clock/stock`，设备系统 APK 不上传仓库。
+`/system_ext/app/KeyguardPersonalityClocks/KeyguardPersonalityClocks.apk` was pulled from the authorized main device `3B1F4UE5MS13HQRR` and analyzed with jadx 1.5.5. The local output is in `build/lyric-clock/stock`. The system APK is not uploaded to the repository.
 
-- `SceneKt.resolveScene`：`uiState=2/5` 且 `clockSize=2` 对应 `KEYGUARD_IMMERSED`；`uiState=3` 是独立 AOD 场景。
-- `ClockContainer.createClockView` 为歌词场景创建独立 `SingleClockView`，包含原版日期、星期和五个数字／冒号控件。
-- `KeyguardImmersedViewLayoutHandler` 决定布局与字体：日期顶部 80dp，支持原版固定／可变字体分支；不复用厂商通知小钟的高度。
-- `onClockLayoutCalculated` 单独上报 `clockHeightImmersed`、`clockTopImmersed`，供歌词页面避让。
-- 官方日期、数字控件实现 `BlurInterface`，通过 `setBlurRatio` 和 RenderEffect 支持模糊；配色模式、HSL 深度和背景取样由官方颜色控制器处理。
+- `SceneKt.resolveScene`: `uiState=2/5` with `clockSize=2` means `KEYGUARD_IMMERSED`; `uiState=3` is a separate AOD scene.
+- `ClockContainer.createClockView` creates a separate `SingleClockView` for the lyrics scene, with the original date, weekday and five digit/colon controls.
+- `KeyguardImmersedViewLayoutHandler` decides layout and font: the date starts 80dp from the top, with the original fixed and variable font branches. It does not reuse the height of the vendor's small notification clock.
+- `onClockLayoutCalculated` reports `clockHeightImmersed` and `clockTopImmersed` separately, so the lyrics page can make room.
+- The official date and digit controls implement `BlurInterface` and support blur through `setBlurRatio` and RenderEffect. Color mode, HSL depth and background sampling are handled by the official color controller.
 
-## 实现
+## Implementation
 
-`NativeOfficialClockFaces` 通过本机 `OplusStyleClockPluginProvider` 创建真正的 `com.oplus.keyguard.clock.digital` 插件，使用其原版 `ClockViewRoot`、日期／星期和数字视图。不存在自行模仿的 TextView 兜底。
+`NativeOfficialClockFaces` creates the real `com.oplus.keyguard.clock.digital` plugin through the phone's `OplusStyleClockPluginProvider` and uses its original `ClockViewRoot`, date/weekday and digit views. There is no imitation TextView as a fallback.
 
-包装层只裁掉完整屏幕布局的外部空白；内容的位置、字号、字体轴、文本格式和绘制仍归官方插件。按原版内容视图计算实际裁切高度，不用估算字体高度。编辑器／测试进程不属于 SystemUI 时，仅恢复这个私有实例的日期和时间可见性，不改全局进程标记。几何反射方法缓存；监听随视图 attach/detach 注册与移除，释放可重复调用，构造失败会清理已创建资源。
+The wrapper only cuts away the empty outer space of the full-screen layout. Position, size, font axes, text format and drawing of the content still belong to the official plugin. The crop height is computed from the original content view, not from an estimated font height. In editor or test processes outside SystemUI, only this private instance has its date and time made visible; the global process flag is not changed. Reflected geometry methods are cached, listeners are registered and removed on view attach and detach, release can be called repeatedly, and a failed construction cleans up what it created.
 
-官方 `getClockTimeGlobalVisibleRect` 使用全屏父视图裁切后的全局矩形再加数字偏移。在外部容器裁切后，这会重复计算顶部偏移。因此数字边界直接从原版 `getDigitalTimeViews()` 变换到包装层坐标；不改变数字视图本身。
+The official `getClockTimeGlobalVisibleRect` takes the global rectangle clipped by the full-screen parent and adds the digit offset. After clipping by an outer container, this counts the top offset twice. The digit bounds are therefore transformed directly from the original `getDigitalTimeViews()` into the wrapper's coordinates. The digit views themselves are not changed.
 
-`NativeImmersedClockFaces` 在歌词场景选择这个官方视图，其余场景仍使用所选厂商视图。退出歌词、通知、真正 AOD、解锁隐藏保留现有语义。`NativeOriginalClockPlugin` 上报独立歌词尺寸，不计入已隐藏组件的占位。时间跟随原有 `setTime`，没有新增计时器或持续调试日志。
+`NativeImmersedClockFaces` selects this official view in the lyrics scene and the chosen vendor view in all others. Leaving lyrics, notifications, real AOD and hiding on unlock keep their meaning. `NativeOriginalClockPlugin` reports a separate lyrics size and does not count the space of hidden widgets. Time follows the existing `setTime`; no timer or permanent debug log was added.
 
-原生配色模式交给官方 `setClockColor`；自定义材质 5–8 保留模块原有材质处理。清空自选 HSL 时显式恢复本机官方默认值，避免官方接口省略参数时沿用旧值。原版日期、数字控件的模糊能力保留；跨厂商大钟与歌词钟之间仍采用本项目现有场景弹簧过渡，不能等同于完整复刻官方的全部模糊过渡。弹簧驱动的透明 overlay 设置为 1×1 并请求首帧，避免零尺寸导致不触发动画。
+Native color modes go to the official `setClockColor`; the custom materials 5 to 8 keep the module's own material handling. Clearing a custom HSL restores the phone's official default explicitly, so that the official interface does not keep an old value when the parameter is missing. The blur of the original date and digit controls is kept. Between a vendor's large clock and the lyrics clock, the existing scene spring transition of this project is still used, which is not a full copy of all official blur transitions. The transparent overlay that drives the spring is 1×1 and requests a first frame, because a zero size would not trigger the animation.
 
-官方插件会共享字体缓存和动态景深引擎管理器；本项目沿用其正常创建／释放协议，没有隔离 ClassLoader 或修改全局管理器。原版 release 会清缓存及 keepAlive 标志，并存原版动态景深预览的极端切换尚未做专门验收。
+The official plugin shares the font cache and the dynamic depth engine manager. This project follows its normal create and release protocol, and does not isolate the ClassLoader or change the global manager. The original release clears the cache and the keepAlive flag. Extreme switching together with the original dynamic depth preview has not been checked specifically.
 
-## 验证
+## Verification
 
-在指定主力机运行独立测试包，未写入系统当前时钟配置：
+A standalone test package ran on the designated main device, without writing the system's current clock configuration:
 
 `python tools/check_native_clock_fonts.py 3B1F4UE5MS13HQRR --official-immersed --immersed-only`
 
-- SystemUI 身份的测试上下文加载实际官方管线，并与独立原版实例对照日期、星期、五个数字／冒号的控件类型、文本、字号、字体、字体轴、颜色及布局。
-- 验证七个官方文本控件的模糊参数设置与恢复，实际像素绘制、数字边界和裁切尺寸；另检查 HSL 恢复默认、移除重挂、移除后释放及重复释放。
-- 全部 63 款已接入时钟验证进入歌词、`uiState=2/5`、退出歌词、AOD、解锁隐藏与过渡完成后的坐标和透明度。本机官方歌词内容高度为 68dp。
-- 三家代表款通过本机官方外层容器验证歌词场景路由和原款式恢复。
+- A test context with SystemUI identity loads the actual official pipeline and compares date, weekday and the five digits/colon with a separate original instance: control type, text, size, font, font axes, color and layout.
+- It checks setting and restoring blur on the seven official text controls, actual pixel drawing, digit bounds and crop size. It also checks restoring the HSL default, removing and re-adding, release after removal, and repeated release.
+- For all 63 integrated clocks it checks entering lyrics, `uiState=2/5`, leaving lyrics, AOD, hiding on unlock, and position and opacity after the transition. The official lyrics content height on this phone is 68dp.
+- One representative style of each of the three vendors goes through the phone's official outer container, checking the lyrics scene route and the return to the original style.
 
-日志：`build/lyric-clock/final-tests.log`。成功标记：`NATIVE_OFFICIAL_IMMERSED_OK`、`NATIVE_IMMERSED_CLOCK_OK styles=63`。截图：`build/native-clock-test/3B1F4UE5MS13HQRR-immersed-doodle.png`。
+Log: `build/lyric-clock/final-tests.log`. Success markers: `NATIVE_OFFICIAL_IMMERSED_OK`, `NATIVE_IMMERSED_CLOCK_OK styles=63`. Screenshot: `build/native-clock-test/3B1F4UE5MS13HQRR-immersed-doodle.png`.
 
-真实 SystemUI 会继续使用已加载的 Hook 类。覆盖安装后仍需用户重启系统界面或设备，再对实际歌词页进行肉眼验收；独立测试不能代替这一步。
+The real SystemUI keeps using the hook classes that are already loaded. After installing over the old version, the user still has to restart SystemUI or the phone and look at the real lyrics page. A standalone test does not replace this step.
 
-## 2026-10-15 本地交付状态
+## Local delivery status, 2026-10-15
 
-本轮修复数字坐标、HSL 重置、绘制监听生命周期之后，上述独立真机测试全部通过。完整 `tools/build_release.py` 构建成功，`tools/verify_release.py` 校验 APK、SHA256SUMS 和构建报告一致。
+After fixing the digit coordinates, the HSL reset and the drawing listener lifecycle, all the standalone device tests above passed. The full `tools/build_release.py` build succeeded, and `tools/verify_release.py` confirmed that the APK, SHA256SUMS and the build report match.
 
-已通过 `install -r` 在指定主力机覆盖安装 `0.4.31-preview`（versionCode 47），并读取设备 base.apk 校验 SHA-256 与本地完全一致：`e13242a5c2c6a5bd444fecafe53be1676361d0250ca646e8944a2babb3fd9bc1`。本轮尚未上传 GitHub 或创建 Release。
+`0.4.31-preview` (versionCode 47) was installed over the old version on the designated main device with `install -r`. The SHA-256 of the device's base.apk matches the local file: `e13242a5c2c6a5bd444fecafe53be1676361d0250ca646e8944a2babb3fd9bc1`. Nothing was uploaded to GitHub or released in this round.
 
-另对此前 AOD 开关、液态灵敏度、选择器兜底、16 个 Activity 竖屏改动完成只读审查，未发现确定性新问题。选择器首选路径和应用结果核验与 HEAD 一致；液态回调字段已对照原包反编译，停止／恢复回调／销毁顺序正确。此前 `VIVO_SCENE_OK` 和 `VIVO_EDITOR_FLOW_OK` 记录保留，本轮没有将旧测试冒充重新运行。
+The earlier changes to the AOD switch, liquid sensitivity, picker fallback and portrait lock of 16 activities got a read-only review without a definite new problem. The picker's preferred path and result check match HEAD. The liquid callback fields were compared with the decompiled original package, and the order of stop, callback restore and destroy is correct. The earlier `VIVO_SCENE_OK` and `VIVO_EDITOR_FLOW_OK` records are kept; old tests were not presented as run again in this round.

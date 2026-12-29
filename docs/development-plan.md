@@ -1,19 +1,19 @@
-# 当前工作
+# Work plan (original author's record, translated)
 
-| 顺序 | 项目 | 状态与验收 |
+| Order | Item | Status and acceptance |
 | --- | --- | --- |
-| 1 | 留光：播放器、通知和小组件避让 | 已做本地修复；备用机通过空排、一排、两排、播放器移除、坐标恢复测试。ColorOS 实机待复核，不能据此宣布修好。 |
-| 2 | 保留原生卡片大小 | 撤掉通知布局缓存和时钟底部覆盖；在实际卡片布局后调整独立通知容器位置。测试确认不修改卡片尺寸、缩放和内部坐标。 |
-| 3 | 官方动态壁纸目录 | 魅族 22 的 AliveWallPaper 13.0.5 声明 31 个服务，包含 13 款 Cosmic、5 款 Phoenix、5 款气泡、4 款视频、2 款音乐、照片及文字各 1 款。部分在官方菜单默认隐藏。 |
-| 4 | Cosmic 系列 | 已接入官方模型、着色器、13 款明暗配色及三态预览；备用机 GPU 检查通过。主力机 AOD 实际定位和切换仍待验证。 |
-| 5 | Phoenix、气泡 | 接着核对各自相机、动画及资源依赖，分别实现，不能只替换缩略图。 |
-| 6 | 视频、音乐、文字 | 单独处理播放生命周期、资源体积和数据接入；不以静态图片代替动态能力。 |
-| 7 | 发布 | 保留本地修复与功能检查点；未完成主力机验证前不推送 GitHub、不复制测试包到手机共享存储。 |
+| 1 | Leave Light: making room for the player, notifications and widgets | Fixed locally. The spare device passed the tests with no row, one row, two rows, a removed player and restored coordinates. Still to be checked on a real ColorOS device, so it must not be declared fixed. |
+| 2 | Keep the original size of native cards | The notification layout cache and the clock bottom override were removed. The separate notification container is moved after the real card layout. Tests confirm that card size, scale and inner coordinates are not changed. |
+| 3 | Official live wallpaper catalog | AliveWallPaper 13.0.5 of the Meizu 22 declares 31 services, including 13 Cosmic, 5 Phoenix, 5 bubble, 4 video, 2 music, and 1 photo and 1 text wallpaper. Some are hidden by default in the official menu. |
+| 4 | Cosmic series | The official model, shaders, 13 light/dark color sets and three-state preview are integrated; the GPU check on the spare device passed. Real AOD position and switching on the main device still need verification. |
+| 5 | Phoenix, bubbles | Next, check the camera, animation and resource dependencies of each and implement them separately; replacing thumbnails is not enough. |
+| 6 | Video, music, text | Handle playback lifecycle, resource size and data access separately; do not replace live features with still images. |
+| 7 | Release | Keep local fixes and feature checkpoints. Before verification on the main device, do not push to GitHub or copy the test package to the phone's shared storage. |
 
-壁纸来源分为 **Alive 动态壁纸 / 魅族静态壁纸 / 自选照片**。动态壁纸按官方名称选择，仍使用现有三态编辑器；照片的取景、纹理和配对配置保留。
+Wallpaper sources are divided into **Alive live wallpapers / Meizu static wallpapers / your own photos**. Live wallpapers are chosen by their official names and still use the existing three-state editor. Framing, texture and pairing settings of photos are kept.
 
-留光只替换息屏时钟。新增 Cosmic 使用系统时钟，不套用留光的隐藏策略。普通锁屏、小组件内容、指纹区域以及已确认的小球定位逻辑不在这次改动范围内。
+Leave Light replaces only the AOD clock. The new Cosmic wallpapers use the system clock and do not apply Leave Light's hiding policy. The normal lock screen, widget content, fingerprint area and the confirmed ball positioning are outside this change.
 
-本轮本地检查：备用机通过 596 项字体与布局检查、379 项动态壁纸 GPU 与状态切换检查；13 款壁纸的明暗配置和三态均已渲染。编辑器中动态壁纸切回留光也已检查。上述结果不代表 ColorOS 的真实播放器避让或官方动画逐帧一致性已经通过。
+Local checks of this round: the spare device passed 596 font and layout checks and 379 GPU and state switching checks of live wallpapers. Light and dark configurations and all three states of the 13 wallpapers were rendered. Switching from a live wallpaper back to Leave Light in the editor was also checked. These results do not mean that making room for a real ColorOS player, or frame-by-frame equality with the official animation, has passed.
 
-测试包为 `OpenAlive-0.4.18-cosmic-test1.apk`，已安装备用机。外层和内嵌 UI 的资源表均未压缩且按 4096 字节对齐。原有 Rust 渲染库和官方 UI DEX 保持原样。
+The test package is `OpenAlive-0.4.18-cosmic-test1.apk`, installed on the spare device. The resource tables of the outer and embedded UI are uncompressed and aligned to 4096 bytes. The existing Rust render library and the official UI DEX are unchanged.

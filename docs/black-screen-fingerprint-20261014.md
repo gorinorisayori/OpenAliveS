@@ -1,18 +1,18 @@
-# 黑屏指纹与下一次息屏（本地待实机验证）
+# Black-screen fingerprint and the next AOD entry (local, still to be verified on a device)
 
-指定设备 `3B1F4UE5MS13HQRR` 的系统事件显示：黑屏指纹返回应用时，快速解锁分支提前退出 AOD，遥控动画目标为空；下一次息屏会先重放 `uiState=1, clockSize=11`，再送达 `uiState=5, clockSize=1`。从桌面解锁和从应用解锁不能视作同一条系统动画路径。
+System events from the designated device `3B1F4UE5MS13HQRR` show this: when a fingerprint on a black screen returns to an app, the fast unlock branch leaves AOD early and the remote animation has no target. The next AOD entry first replays `uiState=1, clockSize=11` and only then delivers `uiState=5, clockSize=1`. Unlocking from the home screen and unlocking from an app must not be treated as the same system animation path.
 
-公共时钟插件现在把 UNLOCK 视为隐藏态，保留上一次可见面的尺寸，不把隐藏态转换成大锁屏面；下一次可见状态恢复对应时钟。所有继承该插件的魅族、澎湃、vivo 时钟共享修复。
+The shared clock plugin now treats UNLOCK as a hidden state. It keeps the size of the last visible face and does not convert the hidden state into a large lock face; the next visible state restores the matching clock. All Meizu, HyperOS and vivo clocks that inherit from this plugin share the fix.
 
-公共指纹 Hook 在选中 OpenAlive 壁纸、黑屏、仍处于 dreaming 且锁屏未退出时，调用系统已注册的单击 AOD 回调。遵守 AOD 开关、接近和倒置条件。该请求后 600 ms 内原生全景 AOD 显示动画的遮罩使用 160 ms 线性过渡、无启动延迟。保留原生监听器、屏幕请求和唤醒取消逻辑，不改认证结果、不伪造本地 HBM 能力、不阻塞解锁线程。普通触摸抬起、认证失败继续由系统处理。
+The shared fingerprint hook calls the system's registered single-tap AOD callback when an OpenAlive wallpaper is selected, the screen is black, the device is still dreaming and the keyguard has not exited. It respects the AOD switch and the proximity and upside-down conditions. For 600 ms after this request, the mask of the native panoramic AOD appear animation uses a 160 ms linear transition without a start delay. Native listeners, screen requests and wake cancellation are kept. Authentication results are not changed, no local HBM capability is faked, and the unlock thread is not blocked. Normal finger lift and failed authentication are still handled by the system.
 
-这条公共 Hook 对壁纸家族不作区分，但尚未在 SystemUI 中加载验证。尤其快指纹认证可能赶在 AOD 显示前结束 dreaming；当前实现没有人为延迟认证或保证 AOD 先画完。需要安装同签名包并重载模块后，核对应用/桌面两条路径及真实屏幕效果，不能以独立时钟测试代替。
+This shared hook does not distinguish wallpaper families, but it has not been verified loaded in SystemUI. In particular, a fast fingerprint authentication may end dreaming before AOD is shown. The current implementation does not delay authentication and does not guarantee that AOD is drawn first. After installing a package with the same signature and reloading the module, check both paths (app and home) and the real screen. A standalone clock test does not replace this.
 
-验证：指定设备上的独立容器通过全部 63 款注册时钟、567 组循环，包括锁屏/两种 AOD 来源、三种尺寸、重复 UNLOCK(size 11)、重复 AOD、快速反转和迟到回调。原生时钟传输测试通过。测试包已自动卸载，未覆盖主应用。
+Verification: a standalone container on the designated device passed all 63 registered clocks and 567 cycles. These cover lock screen and two AOD sources, three sizes, repeated UNLOCK(size 11), repeated AOD, fast reversals and late callbacks. The native clock transport test passed. The test package was uninstalled automatically and did not replace the main app.
 
 ```powershell
 python tools/check_native_clock_fonts.py 3B1F4UE5MS13HQRR --fingerprint
 python tools/check_native_clock_fonts.py 3B1F4UE5MS13HQRR --transport
 ```
 
-上述代码已随 `5bbb02c` 推送到修复分支，未发布 Release。原签名私钥未找回；用户授权后，本地和 GitHub Actions 已统一轮换为新签名（证书 SHA-256：`34266f7a129ba55dbb1d013308857fe6139159408b2eebfa89517389309e3632`）。本地构建自动读取用户目录 `.openalive-signing/signing.json`，配置和密钥不进入仓库。用户表示测试机启用了跨签名覆盖安装支持；先前主测试机上的覆盖安装结果未确认，真实指纹验证状态仍如上所述。
+The code was pushed to the fix branch as `5bbb02c`, without a release. The original private signing key was not found. With the user's permission, local builds and GitHub Actions both moved to a new signature (certificate SHA-256: `34266f7a129ba55dbb1d013308857fe6139159408b2eebfa89517389309e3632`). Local builds read `.openalive-signing/signing.json` from the user's home directory; neither the configuration nor the key enters the repository. The user said that the test device allows installing over a different signature. The result of the earlier install on the main test device is unconfirmed, and the real fingerprint status is still as described above.

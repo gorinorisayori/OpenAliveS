@@ -1,100 +1,110 @@
-0.4.43-preview：自适应匹配 ColorOS 全景远程动画监听器类编号（兼容 ColorOS 17.0.1 等后续版本）。
+0.4.44-samsung.1: first build of the unofficial English and Samsung fork. **Not yet confirmed on a phone.**
 
-- 修复 ColorOS `17.0.1.202` 等版本因新增匿名闭包导致 `PanoramicAodAppearAnimRunner$playPanoramicRemoteAnimation` 监听器类编号由 `$3` 漂移为 `$4` 引发的非桌面息屏衔接失效；改为启动期按接口与捕获字段特征自动发现目标类，同时兼容旧版 `$3`、新版 `$4` 及后续编号变化与 `ExternalSyntheticLambda` 形式。
-- 同步兼容新版 `isNeedOneShotAnim` 的 `APPEAR_ONE_SHOT_PACKAGE_PREFIX_LIST` 规则，老系统缺失该字段时自动忽略。
+- The app, wallpaper names, tools and documentation are in English. All wallpapers and features of the original are kept.
+- Samsung and other phones without ColorOS: wallpapers no longer declare ambient support, which made Android refuse them for normally installed apps. They are applied through the system live wallpaper preview, without root or LSPosed. AOD look, lock and home follow public Android events.
+- LSPosed is optional on Samsung and only gives earlier transition hints. If a hook target is missing, it is skipped and the normal path is used. The phone's own always-on display stays in charge.
+- ColorOS behavior is meant to stay the same, but this fork has not been tested on ColorOS either.
+- This build is signed with a different key than the original. Uninstall any existing OpenAlive first; this deletes its settings and imported photos.
 
-0.4.42-preview：修复新版 ColorOS 非桌面息屏衔接动画失效与全状态息屏适配。
+Test steps and open questions are in docs/samsung.md. The original project is [Maga-King/OpenAlive](https://github.com/Maga-King/OpenAlive); the notes below are the original author's, translated.
 
-- 修复 ColorOS 17.0.0.105 等版本经 `dex2oat` 后台优化将 `ValueAnimator.addUpdateListener` 内联进 `playPanoramicRemoteAnimation` 后，非桌面息屏跳过前台应用窗口淡出的问题；同时完整保留旧版系统的 `ValueAnimator.addUpdateListener` 路径与方法签名兼容回退。
-- 修复锁屏遮挡态提升全景息屏后的 `isNeedOneShotAnim` 单帧跳过、新版特殊场景预置半透明黑遮罩闪烁、无 AOD 纯黑屏睡眠后的解锁状态复位，以及锁屏时钟 `ColorController.setScreenShotEx` 新旧参数签名兼容。
-- 统一补齐 Flyme 照片／留光、Cosmic／气泡／3D 壁纸、Vivo 壁纸及小米超级壁纸在应用内隐藏态息屏与直达应用解锁后再息屏的时间轴暂停与姿态结算，避免壁纸未可见前动画提前耗尽或从旧姿态跳变。
+0.4.43-preview: automatic matching of the numbered listener class for the ColorOS panoramic remote animation (compatible with ColorOS 17.0.1 and later).
 
-0.4.41-preview：小米超级壁纸 AOD 时钟、电量显示与雪山稳定性修复。
+- Fixed the AOD transition from apps on versions such as ColorOS `17.0.1.202`, where a new anonymous closure moved the listener class of `PanoramicAodAppearAnimRunner$playPanoramicRemoteAnimation` from `$3` to `$4`. The target class is now found at startup by its interface and captured fields, which covers the old `$3`, the new `$4`, later numbers and the `ExternalSyntheticLambda` form.
+- Also supports the `APPEAR_ONE_SHOT_PACKAGE_PREFIX_LIST` rule of the new `isNeedOneShotAnim`; older systems without the field ignore it.
 
-- 六款小米超级壁纸共用原版电池图标与百分比显示：月球、雪山、几何、土星环、地球、火星，实际 AOD 和首页预览均生效。电量变化通过系统广播更新，退出后释放监听，不增加轮询、唤醒锁或持续调试日志。
-- 沿用小米原版数字字体，日期等辅助文字使用随包 MiSans；在 ColorOS 默认屏上按官方密度来源修正尺寸，不根据最大支持分辨率猜测缩放比例。
-- 普通应用中用原 APK 的公开路径解析器补齐电池遮罩，分别使用充电和电量填充的原版缩放参数；14 种电量与充电组合和原版图标逐像素一致。
-- 修复雪山应用及窗口切换时，旧 Surface 最后引用在未附加 JVM 的 Filament 渲染线程释放导致的崩溃；等待原版渲染队列完成后在 Java 调用线程释放引用。
-- 已在主力机验证六款时钟渲染、电量监听释放及字体；用户确认当前显示可用。历史耗电检查未发现 OpenAlive 持续唤醒锁证据，混合使用记录不能替代长期续航对照。其他机型及实时切换分辨率仍需实际验证。
+0.4.42-preview: fixed the missing AOD transition from apps on newer ColorOS and adapted AOD for all states.
 
-0.4.38-preview：ColorOS 指纹解锁与壁纸衔接修复。
+- Fixed the skipped fade-out of the foreground app window when entering AOD outside the home screen. On versions such as ColorOS 17.0.0.105, `dex2oat` background optimization inlines `ValueAnimator.addUpdateListener` into `playPanoramicRemoteAnimation`. The old `ValueAnimator.addUpdateListener` path and method signatures remain as a fallback.
+- Fixed the single-frame skip of `isNeedOneShotAnim` after an occluded lock screen is raised to panoramic AOD, the flicker of the translucent black layer that newer versions preset in special scenes, the unlock state reset after sleeping to a black screen without AOD, and compatibility with old and new parameters of the lock clock's `ColorController.setScreenShotEx`.
+- Timelines now pause and poses settle consistently for Flyme photo/Leave Light, Cosmic, bubble and 3D wallpapers, Vivo wallpapers and Xiaomi super wallpapers when AOD is entered while hidden behind an app, or after unlocking directly into an app. The animation no longer runs out before the wallpaper is visible or jumps from an old pose.
 
-- AOD／完全黑屏指纹解锁时，保留系统即时的界面状态更新，等待唤醒后再提交窗口转场，修复空动画目标及解锁时大时钟回闪的分支。
-- 完全黑屏的非全景指纹分支接入已有的 600 毫秒应用衔接，避免系统提前隐藏壁纸，影响当次解锁和下一次息屏动画。
-- 从完全黑屏触摸指纹时暂不显示小时钟；正常可见 AOD 保留时钟，识别失败、放弃或超时后恢复。时钟尺寸及通知布局沿用已有策略。
-- 增加解锁队列、认证动画作用域和时钟恢复检查；仅提供手动 dumpsys 统计，不开启持续调试日志。Actions 摘要与 Release 附带 MD5、SHA-256 校验文件。
-- 已知待观察：屏幕进入低功耗时的短暂停顿仍未解决；一次失败指纹后重试的黑屏等待未能再次复现，尚未确认根因。
+0.4.41-preview: AOD clock and battery display of the Xiaomi super wallpapers, and Snow Mountain stability.
 
-0.4.35-preview：3D 壁纸灵敏度与 AOD 感应。
+- The six Xiaomi super wallpapers (Moon, Snow Mountain, Geometry, Saturn's rings, Earth, Mars) share the original battery icon and percentage, on the real AOD and in the home page preview. The level updates through system broadcasts and the listener is released on exit, without polling, wake locks or permanent debug logs.
+- Keeps Xiaomi's original digit font; the date and other small text use the bundled MiSans. On the ColorOS default display, sizes are corrected from the official density source instead of guessing a scale from the maximum supported resolution.
+- In a normal app, the battery mask is completed with the original APK's public path parser, using the original scale values for charging and level fill. 14 combinations of level and charging match the original icon pixel by pixel.
+- Fixed a crash when applying Snow Mountain or switching windows, caused by releasing the last reference of the old surface on a Filament render thread that is not attached to the JVM. The reference is now released on the calling Java thread after the original render queue finishes.
+- Rendering of the six clocks, release of the battery listener and fonts were verified on the main device, and the user confirmed the display. A check of past battery use found no evidence of a permanent OpenAlive wake lock; records of mixed use cannot replace a long comparison. Other models and live resolution switching still need real verification.
 
-- 3D 壁纸 V4/V5/V6 新增 −50～+50 灵敏度滑条与恢复默认，0 保留原版响应。调节直接更新当前渲染器，预览、应用和重进均保留配置。
-- 新增默认开启的“息屏保持动态效果”；可见 AOD 继续感应，完全黑屏或壁纸不可见时关闭传感器并停止绘制。
-- 官方音乐背景完全覆盖壁纸时暂停底层绘制和传感器，退出时恢复原有 surface；修正 ColorOS 接口默认方法的反射兼容。用户在主力机复测歌词页进入 AOD，确认明显顺滑；底层显示等待尚无覆盖同次操作的有效量化对照。
+0.4.38-preview: fixes for ColorOS fingerprint unlock and wallpaper transitions.
 
-0.4.34-preview：补全六款 Flyme 9 视频与 3D 动态壁纸。
+- When unlocking by fingerprint from AOD or a fully black screen, the system's immediate UI state update is kept and the window transition is committed after wake. This fixes an empty animation target and a flash of the large clock on unlock.
+- The non-panoramic fingerprint branch on a fully black screen uses the existing 600 ms app transition, so the system does not hide the wallpaper early and affect this unlock and the next AOD animation.
+- The small clock is not shown while touching the fingerprint sensor on a fully black screen. A normally visible AOD keeps its clock, and it returns after a failed, abandoned or timed-out scan. Clock size and notification layout keep the existing policy.
+- Added checks for the unlock queue, the scope of the authentication animation and clock restoration. Statistics are only available through a manual dumpsys, without permanent debug logs. The Actions summary and releases include MD5 and SHA-256 files.
+- Known: a short pause when the screen enters low power is not solved. A black wait on retry after one failed fingerprint could not be reproduced again and its root cause is not confirmed.
 
-- 浪流、深潜、涟漪使用原版视频、循环边界、着色器和暗色处理；支持持续播放开关，关闭后按原版节奏减速停帧，隐藏后释放解码器并在恢复时续播。首帧使用官方缩略图，避免等待解码期间黑屏。
-- 3D 壁纸 V4、V5、V6 使用原始主图、深度图和两阶段视差着色器，支持陀螺仪、解锁缩放与桌面保持锁屏效果。隐藏和 AOD 时停止传感器监听；私有静止传感器改用标准陀螺仪静止检测。
-- 列表、预览、应用配置及重进恢复均支持六个新款式；不同类型只显示实际适用的动画设置。
+0.4.35-preview: sensitivity and AOD sensing for the 3D wallpapers.
 
-0.4.33-preview：接入 ColorOS 通知可用高度协议，稳定唤醒时钟几何。
+- 3D Wallpaper V4/V5/V6 gained a sensitivity slider from -50 to +50 with reset; 0 keeps the original response. It updates the current renderer directly, and preview, apply and reopening keep the setting.
+- New switch "Keep animating on AOD", on by default. A visible AOD keeps sensing; sensors and drawing stop when the screen is fully black or the wallpaper is not visible.
+- Drawing and sensors pause while the official music background fully covers the wallpaper, and the original surface returns on exit. Fixed reflection of a default method in a ColorOS interface. The user tested the lyrics page into AOD again on the main device and confirmed that it is clearly smoother; there is no measured comparison of the display wait for the same operation yet.
 
-- 普通大钟接收系统下发的可用高度，在可识别数字行高的款式中按空间缩放所选画面；最小数字高度取自本机官方插件。自然尺寸与最小尺寸独立上报，空间恢复时回到原尺寸，继续由系统决定何时切换小钟。未知几何的模板保持原有固定尺寸。
-- 大钟适配与场景转场分层；歌词期间缓存最新可用高度，转场途中空间变化则从当前可见位置更新目标。日期、装饰随厂商画面等比缩放，组件本身不缩放。
-- 修正外层唤醒缩放引起的 1 像素内容测量波动，避免恰好跨过系统的大小钟阈值。
+0.4.34-preview: six more Flyme 9 video and 3D live wallpapers.
 
-0.4.32-preview：修复退出歌词时通知时钟大小反复切换。
+- The Wave, Deep Diving and The Ripple use the original videos, loop bounds, shaders and dark handling. They support the continuous playback switch; with it off, they slow down and stop with the original timing. The decoder is released when hidden and playback continues on resume. The first frame uses the official thumbnail, so there is no black screen while decoding starts.
+- 3D Wallpaper V4, V5 and V6 use the original main image, depth map and two-stage parallax shader, with gyroscope, unlock scaling and "keep lock screen look on home". Sensors stop when hidden and on AOD. The private stationary sensor is replaced by detection with the standard gyroscope.
+- The list, preview, applied settings and reopening support all six. Each type shows only the animation settings that apply to it.
 
-- 系统组件从歌词页面恢复时，当前行数可能先于原始行数到达。大钟的避让空间至少包含已显示的组件行数，避免系统将矛盾的大小钟尺寸判为无效，短暂强制缩小后再次放大。保留系统根据播放器、通知实际占用空间选择时钟大小的规则。
-- 同一帧连续更改时钟大小时，从上一个实际画面的动画起点继续过渡，避免读取尚未显示的中间大钟尺寸，造成瞬间放大。被新过渡替代的动画不再提前发送旧场景完成回调。
+0.4.33-preview: support for the ColorOS notification height protocol and stable clock geometry on wake.
 
-0.4.31-preview：锁屏歌词／沉浸音乐页面的专用时钟布局。
+- Normal large clocks receive the available height from the system. Styles with a recognizable digit line height scale the chosen picture to the space, with the minimum digit height taken from the phone's official plugin. Natural and minimum size are reported separately, the original size returns when there is space, and the system still decides when to use the small clock. Templates with unknown geometry keep a fixed size.
+- Large clock adaptation and scene transitions are separate layers. The latest available height is cached during lyrics, and if the space changes during a transition, the target updates from the current visible position. Date and decorations scale with the vendor picture; widgets are not scaled.
+- Fixed a 1-pixel change in content measurement caused by the outer wake scaling, which could just cross the system's threshold between large and small clock.
 
-- 全部已接入的魅族、小米、Vivo 时钟在沉浸音乐场景使用本机 ColorOS 官方歌词时钟：原版日期、星期和数字视图，保留其字体、布局及模糊能力。向系统上报独立歌词高度和顶部位置，隐藏组件时不保留组件占位。
-- 退出歌词页恢复所选款式；沿用原有场景过渡，并保留解锁隐藏、AOD 和通知时钟逻辑。日期／时间跟随系统时间事件、时区和 12／24 小时制。
+0.4.32-preview: fixed the notification clock switching size repeatedly after leaving lyrics.
 
-0.4.30-preview：液态灵敏度与应用页面竖屏。
+- When system widgets return from the lyrics page, the current row count may arrive before the original row count. The large clock now keeps at least the space of the visible widget rows, so the system no longer treats the contradictory sizes as invalid and briefly forces the clock small before enlarging it again. The system still chooses the clock size from the space that players and notifications really take.
+- When the clock size changes several times in one frame, the transition continues from the animation start of the last picture actually shown, instead of reading the size of a large clock that was never displayed and enlarging suddenly. An animation replaced by a new transition no longer sends its completion callback early.
 
-- 液态增加与光栅、闪卡一致的 −50～+50 灵敏度滑条，0 为 Vivo 默认，支持恢复默认。四种液态效果均调整去除重力后的运动输入，保留原版重力滤波、触摸响应和开屏动画；调整不重建壁纸。
-- 应用内全部 16 个 Activity 统一锁定竖屏。
+0.4.31-preview: dedicated clock layout for lock screen lyrics and immersive music.
 
-0.4.29-preview：Vivo 息屏动效开关与系统壁纸选择器兜底补全。
+- All integrated Meizu, Xiaomi and Vivo clocks use the phone's official ColorOS lyrics clock in immersive music scenes, with the original date, weekday and digit views, fonts, layout and blur. A separate lyrics height and top position is reported to the system, and hidden widgets do not keep their space.
+- Leaving the lyrics page restores the chosen style, with the existing scene transition and the existing logic for hiding on unlock, AOD and notification clocks. Date and time follow system time events, the time zone and the 12/24-hour setting.
 
-- 液态、光栅、闪卡的「息屏与亮屏壁纸缩放」下方增加「息屏保持动态效果」，默认开启，旧配置自动采用开启状态。关闭后仅暂停 AOD 动效，锁屏、桌面仍正常运行；完全黑屏仍暂停渲染与传感器。
-- 保留原来的首选系统预览调用。仅当启动失败时，尝试明确指定支持该接口的系统预览入口；所有后续入口均保留壁纸组件参数。普通壁纸应用若忽略参数，会提示手动选择；返回后仍核对实际应用的组件，不把打开应用首页当成应用成功。
+0.4.30-preview: liquid sensitivity and portrait pages.
 
-0.4.28-preview：修复小米地球高分辨率设备冷启动加载失败。
+- Liquid gained the same sensitivity slider from -50 to +50 as lenticular and flash card; 0 is Vivo's default, with reset. All four liquid effects adjust the motion input after gravity is removed and keep the original gravity filter, touch response and screen-on animation. Changes do not rebuild the wallpaper.
+- All 16 activities of the app are locked to portrait.
 
-- 地球原版引擎在屏幕高度超过 2400 px 时请求固定渲染尺寸；系统壁纸窗口拒绝时，改用系统布局尺寸，并继续把真实窗口大小传给引擎。
-- 初始化失败会解除临时窗口回调，避免后续重试遗留回调。手动 dumpsys 可查看地球原生渲染状态，不增加轮询日志。
+0.4.29-preview: AOD animation switch for Vivo and a more complete picker fallback.
 
-0.4.27-preview：修复 Vivo 换图后动效范围无法打开，优化双指裁切。
+- Liquid, lenticular and flash card show "Keep animating on AOD" below "Scale wallpaper between AOD and wake", on by default and also for old configurations. Turning it off pauses only the AOD animation; lock and home keep running. Rendering and sensors still pause on a fully black screen.
+- The preferred system preview call is unchanged. Only if it fails to start, the app tries a system preview that explicitly supports the interface. All later entries keep the wallpaper component parameter. If a normal wallpaper app ignores it, the app asks you to choose by hand. On return, the actually applied component is still checked; opening an app's home page does not count as success.
 
-- 图片和视频列表使用一致的配置序列化，避免刚导入的液态／闪卡素材被误判为过期编辑结果。
-- 连续双指操作合并为最新裁切；松手后再更新液态蒙版网格，保存裁切不再重建整个场景。普通单指触摸不会触发裁切重算。
+0.4.28-preview: fixed Xiaomi Earth failing to load on a cold start on high-resolution devices.
 
-0.4.26-preview：三个独立光栅素材位置与双状态检测。
+- The original Earth engine requests a fixed render size when the screen is taller than 2400 px. If the system wallpaper window refuses, the system layout size is used, and the real window size is still passed to the engine.
+- A failed initialization removes the temporary window callback, so later retries leave none behind. A manual dumpsys shows Earth's native render state, without polling logs.
 
-- 「封面图片/视频」「光栅图片/视频1」「光栅图片/视频2」可任意混搭图片和循环视频，各自裁切、旋转；交换位置同时保留素材的编辑参数。批量选图按返回顺序填入最多三个位置，感应视频保留独立入口。
-- 首页拆分为 LSP 已激活／未激活、ROOT 已授权／未授权，各自显示绿点或红点。
-- 修复本轮 PowerShell 管道写入造成的液态／闪卡底部按钮及选图弹窗中文字变问号。
+0.4.27-preview: fixed the Vivo motion area not opening after changing the image, and improved two-finger cropping.
 
-0.4.25-preview：补齐桌面设置、Vivo 素材编辑、Flyme 9 壁纸和主页激活状态。
+- Image and video lists use the same configuration serialization, so newly imported liquid or flash card media are not mistaken for an outdated edit.
+- Continuous two-finger gestures are merged into the latest crop. The liquid mask mesh updates after you lift your fingers, and saving a crop no longer rebuilds the whole scene. A normal one-finger touch does not trigger a new crop.
 
-- 主页右上角使用小米官方新标识，打开超级壁纸桌面设置；幅度和跟手度均支持 −100 到 +100，0 保留原厂默认。设置即时同步各小米服务进程。
-- Vivo 光栅封面可以选择图片或视频，内容可选图片、随倾斜播放的感应视频、循环视频；更换封面不改变内容模式。图集最多保留封面加两项内容。
-- 液态和闪卡增加涂抹编辑、擦除、撤销、画笔大小与保存；本机识别主体、生成背景反相蒙版，可框选和手动修边。识别全程离线。
-- 补齐园蓝、梅洛、金杏、青提，并恢复大漠、极光、远海三款原厂渐变的自然样条、动态配色、深色模式与横屏裁切。
-- 三个主页预览器上方显示真实 Root / LSPosed 模块状态；仅两者成立时为绿点，其他情况显示红点及对应状态。
+0.4.26-preview: three independent lenticular media positions and two status checks.
 
-0.4.25 当时尚未接入的浪流、深潜、涟漪和 Stereo V4/V5/V6，已在 0.4.34 补齐。此前功能的实现和验证见 `docs/flyme9-gradient-20261014.md`、`docs/vivo-editors-20261014.md`、`docs/home-activation-desktop-20261014.md`。
+- "Cover image/video", "Lenticular image/video 1" and "Lenticular image/video 2" can mix images and looping videos freely, each with its own crop and rotation. Swapping positions keeps the edits of each item. Choosing several images fills up to three positions in the returned order, and the tilt-controlled video keeps its own entry.
+- The home page shows LSPosed active/inactive and root granted/not granted separately, each with a green or red dot.
+- Fixed Chinese characters turning into question marks in the bottom buttons and image dialogs of liquid and flash card, caused by writing through a PowerShell pipe in this round.
 
-此前 0.4.24-preview 修复壁纸应用、魅族动态壁纸衔接与 Vivo 光栅素材和色彩显示：
+0.4.25-preview: home screen settings, Vivo media editing, Flyme 9 wallpapers and activation status.
 
-- 每次点击应用都进入系统壁纸选择器，避免桌面已使用同一服务时跳过锁屏应用。指定预览无法启动时，依次尝试动态壁纸列表、系统壁纸入口和壁纸/主题应用普通入口。
-- 取消选择器保留编辑内容，不误报应用成功；补充独立锁屏和页面重建后的返回处理。
-- 魅族 Cosmic、Phoenix 和气泡壁纸隐藏时暂停过渡时间，恢复和反向切换从当前画面继续；显示电源状态变化时重新挂接帧调度，保留原版动画曲线。
-- Vivo 图集光栅支持封面加一至两张图片；替换封面时保留完整默认三张。
-- Vivo 默认素材保留 Display P3 色域，照片按实际输出色域转换；不支持相应 EGL 输出时转换到 sRGB，修复色域信息丢失造成的颜色偏差。
+- The button at the top right of the home page uses Xiaomi's new official logo and opens the home screen settings of the super wallpapers. Amplitude and responsiveness range from -100 to +100, with 0 as the original default, and sync to all Xiaomi service processes at once.
+- The cover of Vivo lenticular can be an image or a video; the content can be images, a tilt-controlled video or a looping video. Changing the cover does not change the content mode. The atlas keeps at most the cover and two more items.
+- Liquid and flash card gained a smear editor with erase, undo, brush size and save. The phone finds the subject, creates an inverted background mask, and supports a selection box and manual edge editing. Recognition is fully offline.
+- Added Garden Blue, Merlot, Golden Apricot and Green Grape, and restored the natural splines, animated colors, dark mode and landscape crop of the three original gradients Desert, Aurora and Distant Sea.
+- The real state of root and the LSPosed module is shown above the three home page previews. The dot is green only if both are active; otherwise it is red with the matching text.
 
-详细原理与验证范围见 docs/fixes-20261014.md。需要 Root 与 LSPosed；官方程序与素材保留原有权利。
+The Wave, Deep Diving, The Ripple and Stereo V4/V5/V6, not yet integrated in 0.4.25, were added in 0.4.34. For the implementation and verification of the features above, see `docs/flyme9-gradient-20261014.md`, `docs/vivo-editors-20261014.md` and `docs/home-activation-desktop-20261014.md`.
+
+The earlier 0.4.24-preview fixed applying wallpapers, transitions of the Meizu live wallpapers, and Vivo lenticular media and colors:
+
+- Tapping Apply always opens the system wallpaper picker, so the lock screen is no longer skipped when the home screen already uses the same service. If the specific preview cannot start, it tries the live wallpaper list, the system wallpaper entry and the normal entry of the wallpaper/themes app.
+- Cancelling the picker keeps your edits and does not report a false success. Returning with a separate lock screen or after the page was recreated is also handled.
+- Meizu Cosmic, Phoenix and bubble wallpapers pause transition time while hidden and continue from the current picture on resume or reversal. Frame scheduling is attached again when the display power state changes. The original animation curves are kept.
+- Vivo atlas lenticular supports a cover plus one or two images; replacing the cover keeps all three defaults.
+- Vivo's default media keep the Display P3 gamut, and photos are converted to the actual output gamut, or to sRGB if the EGL output is not supported. This fixes the color shift caused by lost gamut information.
+
+Details and the scope of verification are in docs/fixes-20261014.md. On ColorOS, root and LSPosed are required. Official programs and assets keep their original rights.

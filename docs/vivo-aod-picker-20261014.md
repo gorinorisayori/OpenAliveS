@@ -1,55 +1,55 @@
-# Vivo AOD 开关与壁纸选择器兜底
+# Vivo AOD switch and wallpaper picker fallback
 
-## AOD 开关
+## AOD switch
 
-三个 Vivo 编辑器的「息屏与亮屏壁纸缩放」下方统一增加「息屏保持动态效果」。`VivoOptions.aodAnimation` 默认 true，缺少字段的旧配置同样默认开启；JSON 保存编辑草稿和实际应用设置。
+The three Vivo editors now show "Keep animating on AOD" below "Scale wallpaper between AOD and wake". `VivoOptions.aodAnimation` defaults to true, also for old configurations without the field. The JSON stores both the editor draft and the applied settings.
 
-`VivoEngineScene` 在 mode=0 且可见时按开关启停原版控制器、光栅视频和传感器。开关变化热更新，不重建场景，也不重算蒙版。锁屏、桌面不受此开关影响；屏幕完全关闭/不可见时仍停止控制器。缩放和亮度衔接独立保留。
+`VivoEngineScene` starts and stops the original controller, lenticular video and sensors by this switch when mode=0 and visible. A change updates live without rebuilding the scene or recomputing masks. Lock and home are not affected; the controller still stops when the screen is fully off or not visible. Scaling and brightness transitions are kept independently.
 
-设备 `3B1F4UE5MS13HQRR` 上已运行生产渲染代码的独立测试：
+A standalone test of the production render code ran on device `3B1F4UE5MS13HQRR`:
 
-- 三类壁纸默认开启、关闭/重新开启、锁屏恢复、完全黑屏暂停与恢复。
-- 液态/闪卡全部 36 种效果与范围组合，验证开关不重建控制器、关闭时无遗留传感器。
-- 感应视频 AOD 开关、原版倾斜 seek；三位置图片/视频全部 8 种组合及裁切旋转回归。
+- Three wallpaper types: on by default, off and on again, lock screen resume, pause on a fully black screen and resume.
+- All 36 combinations of liquid and flash card effects and areas: the switch does not rebuild the controller, and no sensor is left on when it is off.
+- AOD switch for the tilt video and the original tilt seek; all 8 image/video combinations of the three positions, and the crop and rotation regression.
 
-命令：`python tools/check_vivo_runtime.py --serial 3B1F4UE5MS13HQRR`，视频加 `--media`。日志保存在本地 `build/vivo-aod-test.log`、`build/vivo-aod-media-test.log`。
+Command: `python tools/check_vivo_runtime.py --serial 3B1F4UE5MS13HQRR`, plus `--media` for video. Logs are in the local `build/vivo-aod-test.log` and `build/vivo-aod-media-test.log`.
 
-## 选择器
+## Picker
 
-首选 `ACTION_CHANGE_LIVE_WALLPAPER` + `EXTRA_LIVE_WALLPAPER_COMPONENT` 的原调用保持不变。
+The preferred original call of `ACTION_CHANGE_LIVE_WALLPAPER` + `EXTRA_LIVE_WALLPAPER_COMPONENT` is unchanged.
 
-仅在首选调用抛出启动异常后：
+Only after the preferred call throws a launch exception:
 
-1. 查询支持该 action 的导出 Activity，使用显式组件重试，保留目标壁纸服务参数。
-2. 尝试 AOSP/OEM 已知的公开 `com.android.wallpaper.livepicker.LiveWallpaperChange`，兼容缺少 intent-filter 的实现。
-3. 动态壁纸列表、普通壁纸应用入口、最后通用 SET_WALLPAPER 均携带同一壁纸服务参数。通用 SET_WALLPAPER 可能打开图片库，因此放在最后。
+1. Query exported activities that support the action and retry with an explicit component, keeping the target wallpaper service parameter.
+2. Try the known public AOSP/OEM `com.android.wallpaper.livepicker.LiveWallpaperChange`, for implementations that lack the intent-filter.
+3. The live wallpaper list, the normal wallpaper app entry and finally the generic SET_WALLPAPER all carry the same service parameter. The generic SET_WALLPAPER may open an image gallery, so it comes last.
 
-普通应用 MAIN 入口不保证读取壁纸参数，不能保证自动定位。此时提示选择 OpenAlive 对应壁纸；实际组件和壁纸 ID 的应用结果检查保持原逻辑，取消或应用其他壁纸不提交配置。
+A normal app's MAIN entry may not read the wallpaper parameter, so automatic selection cannot be promised. In that case the app asks you to choose the matching OpenAlive wallpaper. The result check of the actual component and wallpaper ID keeps its logic, and cancelling or applying another wallpaper does not commit the configuration.
 
-依据：GitHub 的 [LineageOS LiveWallpaperChange](https://github.com/LineageOS/android_packages_wallpapers_LivePicker/blob/lineage-22.2/src/com/android/wallpaper/livepicker/LiveWallpaperChange.java) 与主力机 `/product/app/WallpaperChooser/WallpaperChooser.apk` 中该类，均读取标准组件 extra 后查询匹配服务。未尝试调用非导出的 `LiveWallpaperPreview`，未猜测 OEM 私有 extra。
+Basis: both [LineageOS LiveWallpaperChange](https://github.com/LineageOS/android_packages_wallpapers_LivePicker/blob/lineage-22.2/src/com/android/wallpaper/livepicker/LiveWallpaperChange.java) on GitHub and the same class in the main device's `/product/app/WallpaperChooser/WallpaperChooser.apk` read the standard component extra and then query the matching service. No attempt was made to call the non-exported `LiveWallpaperPreview`, and no private OEM extra was guessed.
 
-用户提供的 LSPosed 日志包含 ColorOS 17 的普通壁纸/主题页面活动，但没有本次直接预览失败的异常，不能据此确定反馈设备的具体失败原因。
+The LSPosed log supplied by the user shows activity of the ColorOS 17 normal wallpaper/theme page but no exception from the failed direct preview, so the exact cause on the reporting device cannot be determined from it.
 
-本地 `tools/check_wallpaper_picker.py` 覆盖原主路径、显式重试、入口缺失、安全异常、所有兜底的组件保留及取消/错壁纸结果。独立 `tools/check_wallpaper_picker_device.py --serial ...` 使用测试 Activity 强制首选入口失败，再启动实际系统预览；主力机已确认系统绑定 OpenAlive 引擎。自动返回检查受用户同时操作影响；用户已肉眼验收从应用页进入后续选择器。独立测试包不会点击应用，也不修改当前壁纸。
+The local `tools/check_wallpaper_picker.py` covers the original main path, the explicit retry, missing entries, security exceptions, keeping the component in all fallbacks, and cancelled or wrong wallpaper results. The standalone `tools/check_wallpaper_picker_device.py --serial ...` uses a test activity that forces the preferred entry to fail and then starts the real system preview; on the main device the system bound the OpenAlive engine. The automatic return check was disturbed by the user operating the phone at the same time; the user checked by eye that the apply page leads to the picker. The standalone package does not tap Apply and does not change the current wallpaper.
 
-生产未增加轮询或逐帧调试日志。测试输出只写在独立测试包或本地 build 目录。
+Production has no new polling or per-frame debug log. Test output is written only in the standalone package or the local build folder.
 
-## 真机现场补充
+## Additional observation on the device
 
-用户观察到一次锁屏壁纸短暂变黑、时钟正常。22:22:24 的 logcat 和 `dumpsys activity exit-info org.aliveclean` 均明确记录 `reason=16 (PACKAGE UPDATED)`、`killDueToPackageUpdate`，与本次覆盖安装一致。当前采集窗口没有 OpenAlive 的渲染异常或致命崩溃；这支持更新中断的解释，但用户未给出黑屏精确时间，不能据此排除其他偶发情况。用户随后反馈液态 AOD 看起来正常，因此未额外改动传感器策略。
+The user once saw the lock screen wallpaper turn black briefly while the clock was fine. At 22:22:24 both logcat and `dumpsys activity exit-info org.aliveclean` clearly record `reason=16 (PACKAGE UPDATED)` and `killDueToPackageUpdate`, which matches this install over the old version. The captured window has no OpenAlive rendering exception or fatal crash. This supports an interruption by the update, but the user gave no exact time, so other occasional causes cannot be ruled out. The user then reported that the liquid AOD looked normal, so the sensor strategy was not changed further.
 
-最终安装 APK 与本地 0.4.29 构建 SHA-256 一致：`32d3b5b2474184313f9f60cd0a392ca679554d0e8a934244446042028d5ad1cc`。本轮尚未发布远端。
+The finally installed APK and the local 0.4.29 build have the same SHA-256: `32d3b5b2474184313f9f60cd0a392ca679554d0e8a934244446042028d5ad1cc`. This round was not released.
 
-实际编辑页的开关位置/默认值/保存/重进断言已加入 `VivoEditorFlowProbe` 并通过编译。为避免继续打断用户当前壁纸，未运行这轮针对主应用的 instrumentation；渲染与视频的独立 APK 测试已经通过。
+Assertions for the switch position, default, saving and reopening in the real editor were added to `VivoEditorFlowProbe` and compile. To avoid disturbing the user's current wallpaper further, this instrumentation against the main app was not run in this round. The standalone APK tests of rendering and video passed.
 
-## 后续：液态灵敏度与竖屏
+## Follow-up: liquid sensitivity and portrait
 
-用户追加要求液态采用光栅、闪卡同样的灵敏度滑条，并让应用所有页面固定竖屏。
+The user also asked for the same sensitivity slider for liquid as for lenticular and flash card, and for a fixed portrait orientation on all pages.
 
-- 液态四种效果使用原包 `e4.b` 加速度监听器。其 `e4.a.p(x,y,z)` 回调已去除重力并处理旋转；`VivoLiquidSensitivity` 只对这一步的运动输入使用既有 `VivoSensorGain.multiplier` 增益。默认 0 为 1 倍，范围 −50～+50 对应 0.1～2 倍。原版触摸、开屏冲量、重力滤波及传感器注册方式不变。
-- 四种效果均在配置热更新中调整增益，不重建控制器；释放时恢复原回调。默认增益直接传递原始回调参数。
-- Manifest 全部 16 个 Activity 设置 `screenOrientation="portrait"`。
-- 独立真机测试通过原版加速度事件验证多个增益、回到默认、滤波状态完全一致、原始事件未修改和回调释放；36 种液态/闪卡组合的渲染、AOD、暂停恢复回归通过。日志：`build/vivo-liquid-sensitivity-test.log`。
-- 0.4.30 已在指定主力机覆盖安装，本地与设备 APK SHA-256 一致：`17be2d0e45cd06e17acadbb769b17511719ea3655316401f763dfee7a7bc5826`。`release/expected.json` 已更新并通过校验，尚未上传或发布。
-- 首轮实际编辑页测试时设备处于 Dozing、Keyguard showing，预览未创建，未获得 UI 测试通过结论。测试入口现明确要求设备解锁，并仅在测试页面可见时保持亮屏，避免把锁屏导致的无画面误判为产品渲染故障。
-- 用户解锁后重跑实际编辑页测试通过（`VIVO_EDITOR_FLOW_OK`）：三类壁纸的灵敏度拖动、保存和重进恢复，AOD 开关位置、默认开启、关闭保存和重进恢复，以及全部 Activity 的竖屏声明。液态/闪卡新导入照片后的涂抹与主体范围弹窗、连续双指裁切也通过，手势及队列处理分别为 788/778 ms。测试结束已恢复原编辑草稿、清理测试素材并卸载独立测试包；未更改已应用的壁纸配置。日志：`build/liquid-portrait-editor-test.log`。
+- The four liquid effects use the original package's `e4.b` accelerometer listener. Its `e4.a.p(x,y,z)` callback already has gravity removed and rotation handled. `VivoLiquidSensitivity` applies the existing `VivoSensorGain.multiplier` only to the motion input of this step. The default 0 means 1×, and the range -50 to +50 maps to 0.1× to 2×. The original touch, screen-on impulse, gravity filter and sensor registration are unchanged.
+- All four effects adjust the gain in a live configuration update without rebuilding the controller, and restore the original callback on release. The default gain passes the original callback values through.
+- All 16 activities in the manifest set `screenOrientation="portrait"`.
+- The standalone device test used original accelerometer events to verify several gains, the return to the default, identical filter state, unmodified original events and callback release. The regression of rendering, AOD, pause and resume passed for the 36 liquid/flash card combinations. Log: `build/vivo-liquid-sensitivity-test.log`.
+- 0.4.30 was installed over the old version on the designated main device; the local and device APK have the same SHA-256: `17be2d0e45cd06e17acadbb769b17511719ea3655316401f763dfee7a7bc5826`. `release/expected.json` was updated and passed the check. Nothing was uploaded or released.
+- During the first run of the real editor test the device was dozing with the keyguard showing, so no preview was created and there was no UI pass result. The test entry now requires an unlocked device and keeps the screen on only while the test page is visible, so that a missing picture caused by the lock screen is not mistaken for a render failure.
+- After the user unlocked the phone, the real editor test passed (`VIVO_EDITOR_FLOW_OK`): dragging, saving and reopening sensitivity for three wallpaper types; position, default on, saving off and reopening of the AOD switch; and the portrait declaration of all activities. The smear and subject area dialogs after importing new photos for liquid/flash card, and continuous two-finger cropping, also passed; gesture and queue handling took 788 and 778 ms. At the end the original editor draft was restored, test media were cleaned up and the standalone package was uninstalled. The applied wallpaper configuration was not changed. Log: `build/liquid-portrait-editor-test.log`.

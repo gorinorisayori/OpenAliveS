@@ -1,31 +1,32 @@
-历史交接存档：下文为当时状态，设备与上传限制已被后续用户指令更新；当前行为与验证以 BUILD.md、docs/release-notes.md 及专项文档为准。
+Archived handover: the text below describes the state at that time. Device and upload limits were changed by later user instructions. For current behavior and verification see BUILD.md, docs/release-notes.md and the topic documents.
+(Translated record of the original author. The paths, devices, keys and permissions belong to the original author's setup, not to this fork.)
 
-OpenAlive 任务交接（2026-10-14）
+OpenAlive task handover (2026-10-14)
 
-一、当前状态与用户要求
-用户要求暂停，换 AI 接手。本文件是交接，不代表五项任务已完成。
-仓库：E:\openalive；PowerShell；可联网。
-唯一允许操作的设备：3B1F4UE5MS13HQRR。所有 adb 命令必须显式 -s 此序列号，绝不能干扰另一个设备。
-用户已授权上传此前代码，上传已成功；后续改动先留本地，用户再次要求才上传。
-当前分支：fix/wallpaper-transitions-vivo-20261014
-远端：https://github.com/Maga-King/OpenAlive.git
-已推送提交：5bbb02c Fix black-screen fingerprint AOD handoff and clock replay
-main 未改动，本轮没有发布 release 或触发 Actions。
-用户允许任务多时用子代理，之前偏好少用，可用 sol6.1。已停止 xiaomi_settings、vivo_editors、flyme9_assets 三个代理。
+1. Current state and user requirements
+The user asked to pause and let another AI take over. This file is a handover; it does not mean that the five tasks are finished.
+Repository: E:\openalive; PowerShell; internet available.
+Only device allowed: 3B1F4UE5MS13HQRR. Every adb command must use -s with this serial. Never disturb another device.
+The user allowed uploading the earlier code, and the upload succeeded. Keep later changes local until the user asks again to upload.
+Current branch: fix/wallpaper-transitions-vivo-20261014
+Remote: https://github.com/Maga-King/OpenAlive.git
+Pushed commit: 5bbb02c Fix black-screen fingerprint AOD handoff and clock replay
+main is unchanged; this round published no release and triggered no Actions.
+The user allows subagents when there are many tasks but earlier preferred few; sol6.1 may be used. The three agents xiaomi_settings, vivo_editors and flyme9_assets were stopped.
 
-二、待完成的五项（用户原意）
-1. 小米桌面设置：主页“桌面、壁纸和个性化”标题右侧加小米图标，进入我们的桌面设置。
-   两个滑条控制小米超级壁纸桌面滑动跟手度和幅度，范围 -100..+100，按比例，小米原默认增益对应 0。
-2. Vivo 光栅：封面和光栅内容各自都能选择视频/图片，需实际渲染和保存，不能只有按钮。
-3. Vivo ALIVE 液态：补涂抹编辑器，以及主体、背景蒙版生成。
-4. 补 Flyme 9 缺失动态壁纸。来源是设备 /storage/emulated/0/Download/系统公共组件_1.8.15.apk。
-   用户记得四款，其中园蓝；如发现其他缺失，也需告知。
-5. 主页三个预览器上方增加 Flyme 风格 Root / LSPosed 激活检测行。
-   左边圆点，留少量间距，右边状态文字；两者都激活时绿点、“Lsposed Root 已授权”；任一未激活时红点并准确描述。
-   必须真实检测，不能用是否安装管理器或持久化旧标记代替当前激活状态。
+2. Five open items (as the user meant them)
+1. Xiaomi home screen settings: add a Xiaomi icon to the right of the title "Home screen, wallpaper and personalization" on the home page, opening our home screen settings.
+   Two sliders control the responsiveness and amplitude of the Xiaomi super wallpapers when swiping the home screen, from -100 to +100, proportional, with Xiaomi's original default gain at 0.
+2. Vivo lenticular: the cover and the lenticular content can each be a video or an image. It must really render and save, not only show buttons.
+3. Vivo ALIVE liquid: add the smear editor and creation of subject and background masks.
+4. Add the missing Flyme 9 live wallpapers. The source is the common system component 1.8.15 APK in the device's /storage/emulated/0/Download/ folder.
+   The user remembers four, including Garden Blue. Report any others that are missing.
+5. Add a Flyme-style Root / LSPosed status row above the three previews on the home page.
+   A dot on the left, a small gap, then the status text. If both are active: green dot and "Lsposed Root granted". If either is not: red dot and an exact description.
+   It must be a real check. An installed manager or an old stored flag must not count as active now.
 
-三、本轮实际落地情况（暂停时 git status 已核对）
-只有第1项小米相关代码有改动，未提交、未推送：
+3. What was really done this round (git status checked when pausing)
+Only the Xiaomi code of item 1 changed, neither committed nor pushed:
  M app/AndroidManifest.xml
  M app/java/org/aliveclean/SettingsScreen.java
  M app/java/org/aliveclean/XiaomiState.java
@@ -33,79 +34,79 @@ main 未改动，本轮没有发布 release 或触发 Actions。
 ?? app/java/org/aliveclean/XiaomiDesktopMotion.java
 ?? app/java/org/aliveclean/XiaomiDesktopSettingsActivity.java
 ?? tests/desktop/
-代理报告：主页原 Flyme Toolbar 右侧 MI 图标；两个 -100..100 滑条；幅度围绕50%中心按0..2倍缩放并限制原生范围；跟手度以小米原100ms延迟为0，对应200..0ms。
-XiaomiState 同 UID 跨进程实时同步；更改参数或更换 owner 后丢弃旧排队偏移。
-代理报告通过增量 Android javac 和20,301组运动数值测试；主代理尚未独立复核，也未整机实测。
-注意评估“跟手度以延迟映射”是否确实符合用户所说原生增益，不要把代理选择当作已确认产品语义。
-测试脚本整理在暂停时未确认完成，先检查 tests/desktop/，不要重复覆盖现有成果。
+Agent report: an MI icon at the right of the original Flyme toolbar on the home page; two sliders from -100 to 100; amplitude scales by 0 to 2 around the 50% center within the native range; responsiveness takes Xiaomi's original 100 ms delay as 0 and maps to 200..0 ms.
+XiaomiState syncs live across processes of the same UID; queued old offsets are dropped after a parameter change or a new owner.
+The agent reported passing an incremental Android javac and 20,301 motion value tests. The main agent has not reviewed this independently, and it was not tested on a whole device.
+Check whether mapping "responsiveness" to delay really matches what the user calls the native gain. Do not take the agent's choice as confirmed product meaning.
+It is not confirmed that sorting the test scripts was finished when pausing. Look at tests/desktop/ first and do not overwrite existing work.
 
-第2、3项：仅完成分析，没有代码改动。
-Vivo 代理确认现状为静态封面+单视频；液态涂抹是占位，主体蒙版未接入。
-其未实施方案为独立视频纹理接入原生光栅图集控制器、Activity内蒙版绘制对话框。
-没有确认现成语义分割模型；不要把普通前景算法包装成已实现的主体语义分割，应继续研究现有资源和旧解包目录。
+Items 2 and 3: only analyzed, no code changed.
+The Vivo agent confirmed that the current state is a still cover plus one video, that liquid smearing is a placeholder, and that the subject mask is not connected.
+Its plan, not implemented, is to feed separate video textures into the native lenticular atlas controller and a mask drawing dialog inside the Activity.
+No ready semantic segmentation model was confirmed. Do not present an ordinary foreground algorithm as finished semantic segmentation; keep looking at existing resources and the old unpacked folders.
 
-第4项：只拉取并解包，未注册或实现壁纸。
-APK：E:\openalive\build\flyme9-common-1.8.15.apk
-解包：E:\openalive\build\flyme9-decoded
-四款真实名称已确认：园蓝、梅洛、金杏、青提。
-原包还含渐变三款（大漠、极光、远海）、视频三款（浪流、深潜、涟漪）、3D V4/V5/V6、Alive照片。
-这些额外条目尚未与现有库逐一核对，不能宣称都缺失。
-代理准备补四款 Cosmic，保留原参数和缩略图，注意不要覆盖新版同编号配色。
+Item 4: only pulled and unpacked; no wallpaper was registered or implemented.
+APK: E:\openalive\build\flyme9-common-1.8.15.apk
+Unpacked: E:\openalive\build\flyme9-decoded
+The four real names are confirmed: Garden Blue, Merlot, Golden Apricot, Green Grape.
+The package also has three gradients (Desert, Aurora, Distant Sea), three videos (The Wave, Deep Diving, The Ripple), 3D V4/V5/V6 and Alive photo.
+These extra entries were not compared with the existing library one by one, so they must not all be called missing.
+The agent planned to add the four Cosmic wallpapers with their original parameters and thumbnails. Take care not to overwrite newer colors with the same number.
 
-第5项：只读了 HomeActivity、RootBridge、CleanHooks、NativeClockStatusProvider、ColorOsBridge，没有编辑。
-HomeActivity.java 创建原厂预览容器并替换三个预览卡；SettingsScreen 正被小米入口改动。
-NativeClockStatusProvider 有 SystemUI Binder 生命周期回执：announce 校验调用者为SystemUI；status 返回活着的renderer API，不能简单等同所有系统的LSPosed通用激活。
-CleanHooks.handleLoadPackage 针对 android、SystemUI、com.oplus.wallpapers，不要假定已有模块自进程激活方法。
-RootBridge 已有 su 调用；检测应避免主线程阻塞，考虑超时、生命周期、真实授权与进程死亡。
+Item 5: only read HomeActivity, RootBridge, CleanHooks, NativeClockStatusProvider and ColorOsBridge; nothing was edited.
+HomeActivity.java creates the original preview container and replaces the three preview cards; SettingsScreen is being changed by the Xiaomi entry.
+NativeClockStatusProvider has a Binder lifecycle receipt from SystemUI: announce checks that the caller is SystemUI, and status returns the API of live renderers. This is not simply the same as general LSPosed activation on all systems.
+CleanHooks.handleLoadPackage targets android, SystemUI and com.oplus.wallpapers. Do not assume that a self-process activation method exists.
+RootBridge already calls su. The check should not block the main thread and must consider timeout, lifecycle, real permission and process death.
 
-四、前一轮已完成并上传的修复背景
-较早提交5397dc87e4c9b4a1504b9b211e2fde42c36fc36c：
-- 每次应用壁纸都走选择器，显式组件 -> 动态壁纸选择器 -> SET_WALLPAPER -> 常规壁纸/主题App兜底；取消不误判成功。
-- Flyme公共转场、Vivo光栅封面+1至2图片、P3颜色输出/ICC处理等。
-- 文档 docs/fixes-20261014.md、docs/release-notes.md。
-版本仍为0.4.24-preview / versionCode40。
+4. Background of fixes finished and uploaded in the previous round
+Earlier commit 5397dc87e4c9b4a1504b9b211e2fde42c36fc36c:
+- Applying always goes through the picker: explicit component -> live wallpaper picker -> SET_WALLPAPER -> normal wallpaper/themes app. Cancelling is not mistaken for success.
+- Shared Flyme transitions, Vivo lenticular cover + 1 to 2 images, P3 output and ICC handling, and more.
+- Documents docs/fixes-20261014.md and docs/release-notes.md.
+The version is still 0.4.24-preview / versionCode40.
 
-用户核心未验证问题：应用内息屏至全黑，指纹直返应用时丢动画；桌面息屏后指纹通常不丢动画；两种情况下再次按电源息屏都会时钟先大后小闪一下。所有壁纸家族都有。
-用户建议触摸指纹时先像系统单击那样唤出AOD，再亮屏接动画；必须覆盖所有时钟，不能只顾18款澎湃。
-5bbb02c实现：
-- NativeOriginalClockPlugin 的UNLOCK(uiState1)取消spring、清除burn-in/root translation、隐藏clockContainer并保留上一时钟尺寸，避免错当大锁屏时钟；后续可见状态恢复。
-- 新 ColorOsFingerprintAod 公共hook：黑屏新指纹触摸时调用已有系统单击AOD回调，保留系统启用/距离/倒置条件；仅对应AOD appear animator用160ms LinearInterpolator。
-- 此指纹AOD方案仍属实验！没有延迟认证，快认证可能抢在AOD渲染前；未确认已在SystemUI加载，不能宣称问题完全解决。
-- 设备测试报告63种时钟、567轮通过；18款澎湃host测试及native transport测试通过。真实指纹视觉效果仍需复测。
-- docs/black-screen-fingerprint-20261014.md 记录行为，但其中签名/无法覆盖安装段落已经过时，应更新。
+The user's main unverified problem: after the screen goes from an app through AOD to fully black, a direct fingerprint return to the app loses the animation. From the home screen it usually does not. In both cases, the next AOD entry by the power key makes the clock flash large and then small. It happens with all wallpaper families.
+The user suggested bringing up AOD first when the fingerprint is touched, like the system's single tap, then lighting the screen and continuing the animation. It must cover all clocks, not only the 18 HyperOS ones.
+What 5bbb02c does:
+- UNLOCK(uiState1) in NativeOriginalClockPlugin cancels the spring, clears burn-in/root translation, hides clockContainer and keeps the last clock size, so it is not treated as a large lock clock. The next visible state restores it.
+- The new shared hook ColorOsFingerprintAod calls the existing single-tap AOD callback on a new fingerprint touch with a black screen, keeping the system's enable, proximity and upside-down conditions. Only the matching AOD appear animator uses a 160ms LinearInterpolator.
+- This fingerprint AOD approach is still experimental! It does not delay authentication, and a fast one may finish before AOD is drawn. It is not confirmed as loaded in SystemUI, so the problem must not be called fully solved.
+- The device test reported 63 clocks and 567 rounds passed; the host tests of the 18 HyperOS clocks and the native transport test passed. The real visual effect with a fingerprint still has to be tested.
+- docs/black-screen-fingerprint-20261014.md records the behavior, but its part about signing and not being able to install over the old version was outdated and should be updated.
 
-五、签名、构建、安装重要事项
-用户明确允许原密钥找不到时本地和Actions一起换签名，并说已启用核心破解，可跨签名覆盖安装；不要卸载清数据。
-原密钥未找回。新签名已生成，GitHub两个Secrets已更新：OPENALIVE_KEYSTORE_B64、OPENALIVE_STORE_PASSWORD。
-alias仍为development，workflow无需改；tools/build_release.py已支持本地自动读取下述配置，CI显式env优先。
-私密目录：C:\Users\a1510\.openalive-signing\
-文件：openalive-20261014.p12、signing.json（含 keystore/alias/password）。ACL仅当前用户和SYSTEM，仓库外。
-不要输出密码、私钥、完整配置，不要加入git或交接文档。
-新证书SHA256：34266f7a129ba55dbb1d013308857fe6139159408b2eebfa89517389309e3632
-旧证书SHA256：68eef89c061dc23cb95b361db0a44d0b06f4407ee7e89bd29fe47adc959c5fd1
-新签名构建已成功：dist\OpenAlive-0.4.24-preview-arm64-v8a.apk（当时598095814字节）
-日志：build\black-wake\local-build-new.txt
-此前执行了 adb -s 3B1F4UE5MS13HQRR install -r 该APK，但被打断，安装结果未知。后续必须核对，不要假定成功。
-没有重启SystemUI或手机；新hook要加载还需相应重启，安排实际测试时再处理。
-build/rotate_signing.py是忽略的辅助工具，会更新Secrets；不要无故重跑。
-GitHub网络当时通过 http://127.0.0.1:7890 代理工作，Git凭据可用，避免打印token。
+5. Important notes on signing, building and installing
+The user clearly allowed changing the signature for local builds and Actions together if the original key cannot be found, and said that CorePatch is enabled and allows installing over a different signature. Do not uninstall and clear data.
+The original key was not found. A new signature was created, and two GitHub secrets were updated: OPENALIVE_KEYSTORE_B64 and OPENALIVE_STORE_PASSWORD.
+The alias is still development, so the workflow needs no change. tools/build_release.py reads the configuration below automatically for local builds; explicit env values in CI take priority.
+Private folder: C:\Users\a1510\.openalive-signing\
+Files: openalive-20261014.p12 and signing.json (with keystore/alias/password). The ACL allows only the current user and SYSTEM, outside the repository.
+Do not print the password, private key or full configuration, and do not add them to git or a handover document.
+New certificate SHA256: 34266f7a129ba55dbb1d013308857fe6139159408b2eebfa89517389309e3632
+Old certificate SHA256: 68eef89c061dc23cb95b361db0a44d0b06f4407ee7e89bd29fe47adc959c5fd1
+The build with the new signature succeeded: dist\OpenAlive-0.4.24-preview-arm64-v8a.apk (598095814 bytes at that time)
+Log: build\black-wake\local-build-new.txt
+adb -s 3B1F4UE5MS13HQRR install -r was run with this APK but was interrupted; the result is unknown. Check it later and do not assume success.
+Neither SystemUI nor the phone was restarted. The new hook needs a restart to load; do this when a real test is arranged.
+build/rotate_signing.py is an ignored helper that updates the secrets. Do not run it again without a reason.
+GitHub worked through the proxy http://127.0.0.1:7890 at that time, and the Git credentials work. Avoid printing the token.
 
-六、旧session和解包研究线索
-旧session约1.3GB，用户明确要求细分关键词筛选，不要全读。
-线程ID：01a0be1d-6045-7e01-b51d-4b92f37776a0
-JSONL：C:\Users\a1510\.codex\sessions\2026\09\20\rollout-2026-09-20T17-19-51-01a0be1d-6045-7e01-b51d-4b92f37776a0.jsonl
-可只读SQLite：C:\Users\a1510\.codex\thread_history_1.sqlite
-表thread_items，列thread_id、rollout_ordinal、item_json等；JSON内常见command/aggregatedOutput/text。
-PowerShell读取中文用UTF8；Python输出设PYTHONIOENCODING=utf-8，避免中文stdin编码损坏。
-build/wake-reference/3278：Flyme提交前准备场景；51280：HyperOS AOD alpha与睡眠唤醒flag；不证明其真实指纹策略。
-build/vivo-history/T3_e.java：Vivo原screen-off unlock分支。
-build/black-wake/SystemUI.apk 和该目录目标反编译Java、fingerprint-cycle.txt可供核对。
-更多研究路径见 build/black-wake/source-paths.txt；E:\MIO\sensor_audit_20261002\decompiled\coloros_systemui。
-JADX：C:\Users\a1510\AppData\Local\Microsoft\WinGet\Packages\Skylot.jadx_Microsoft.Winget.Source_8wekyb3d8bbwe\lib\jadx-gui-1.5.5-all.jar
-Java17：C:\Program Files\Java\jdk-17\bin\java.exe
+6. Old session and unpacking research
+The old session is about 1.3GB. The user clearly asked to filter by narrow keywords and not to read all of it.
+Thread ID: 01a0be1d-6045-7e01-b51d-4b92f37776a0
+JSONL: C:\Users\a1510\.codex\sessions\2026\09\20\rollout-2026-09-20T17-19-51-01a0be1d-6045-7e01-b51d-4b92f37776a0.jsonl
+Read-only SQLite: C:\Users\a1510\.codex\thread_history_1.sqlite
+Table thread_items with columns such as thread_id, rollout_ordinal and item_json; common keys in the JSON are command/aggregatedOutput/text.
+Read Chinese in PowerShell as UTF8, and set PYTHONIOENCODING=utf-8 for Python output, so that Chinese stdin is not damaged.
+build/wake-reference/3278: the scene prepared before Flyme's commit; 51280: HyperOS AOD alpha and sleep/wake flags. They do not prove its real fingerprint policy.
+build/vivo-history/T3_e.java: Vivo's original screen-off unlock branch.
+build/black-wake/SystemUI.apk, the decompiled target Java in that folder and fingerprint-cycle.txt can be used for checks.
+More research paths: build/black-wake/source-paths.txt; E:\MIO\sensor_audit_20261002\decompiled\coloros_systemui.
+JADX: C:\Users\a1510\AppData\Local\Microsoft\WinGet\Packages\Skylot.jadx_Microsoft.Winget.Source_8wekyb3d8bbwe\lib\jadx-gui-1.5.5-all.jar
+Java17: C:\Program Files\Java\jdk-17\bin\java.exe
 
-七、建议接手顺序
-先看git diff和本文件，不要重新clone或重做已上传部分。
-核对小米实现与测试，继续剩余四项；分工时避免改同一文件。
-补齐构建、测试和指定设备验证；实测与推测分开报告。
-保留本地成果和用户数据，不擅自push、发布、卸载或操作其他设备。
+7. Suggested order
+Read the git diff and this file first; do not clone again or redo uploaded parts.
+Check the Xiaomi implementation and tests, then continue with the other four items. Avoid editing the same file in parallel.
+Complete the build, tests and verification on the designated device. Report measured results and assumptions separately.
+Keep local work and user data; do not push, release, uninstall or use other devices without permission.

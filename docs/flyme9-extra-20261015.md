@@ -1,43 +1,43 @@
-# Flyme 9 六款新增壁纸
+# Six added Flyme 9 wallpapers
 
-版本：0.4.34-preview / versionCode 50。仅操作设备 `3B1F4UE5MS13HQRR`。
+Version: 0.4.34-preview / versionCode 50. Only device `3B1F4UE5MS13HQRR` was used.
 
-## 接入
+## Integration
 
-| ID | 名称 | 渲染路径 |
+| ID | Name | Render path |
 | --- | --- | --- |
-| 401 | 浪流 | 原始 60fps 全 I 帧视频 + MediaCodec / SurfaceTexture |
-| 402 | 深潜 | 同上，保留原版循环终点 |
-| 403 | 涟漪 | 同上，保留原版循环终点 |
-| 501 | 3D 壁纸 V4 | 主图、深度图、zsstereo 两阶段 shader |
-| 502 | 3D 壁纸 V5 | 同上 |
-| 503 | 3D 壁纸 V6 | 同上 |
+| 401 | The Wave | Original 60 fps all-I-frame video + MediaCodec / SurfaceTexture |
+| 402 | Deep Diving | Same, keeping the original loop end |
+| 403 | The Ripple | Same, keeping the original loop end |
+| 501 | 3D Wallpaper V4 | Main image, depth map, two-stage zsstereo shader |
+| 502 | 3D Wallpaper V5 | Same |
+| 503 | 3D Wallpaper V6 | Same |
 
-资源来自用户提供的系统公共组件 1.8.15，来源哈希见 `app/assets/flyme-video/source.json` 和 `app/assets/stereo/provenance.json`。视频文件必须 ZIP_STORED，供 AssetManager.openFd 直接访问；生产构建检查该约束。
+The resources come from the common system component 1.8.15 supplied by the user. Source hashes are in `app/assets/flyme-video/source.json` and `app/assets/stereo/provenance.json`. Video files must be ZIP_STORED so that AssetManager.openFd can access them directly; the production build checks this.
 
-视频默认遵循现有持续播放配置；关闭持续播放后采用原版 7 秒正常播放、1 秒减速后停止请求帧。隐藏立即停止解码，保留进度，恢复重建解码器；首帧显示官方缩略图。异步解码回调运行在 AliveGL，自身异常交给渲染循环清理，最多恢复两次。
+Videos follow the existing continuous playback setting. With it off, they use the original timing: 7 seconds of normal playback, 1 second of slowdown, then no more frames are requested. Hiding stops decoding at once and keeps the position; showing rebuilds the decoder. The official thumbnail is shown as the first frame. Asynchronous decode callbacks run on AliveGL, their errors are handed to the render loop for cleanup, and recovery is tried at most twice.
 
-Stereo 保留原始深度图、四层深度分带、空洞修复、4% 裁切与位移限制、锁屏/AOD 0.87 和桌面 1 的场景比例以及 1150ms 解锁曲线。魅族私有静止传感器以标准陀螺仪低角速度持续 0.75 秒替代；无陀螺仪设备仍可显示画面并执行场景缩放。
+Stereo keeps the original depth maps, four depth layers, hole filling, the 4% crop and displacement limit, scene scales of 0.87 for lock/AOD and 1 for home, and the 1150 ms unlock curve. Meizu's private stationary sensor is replaced by a low angular speed on the standard gyroscope for 0.75 seconds. Devices without a gyroscope still show the picture and scale between scenes.
 
-RenderLoop 管理传感器和解码生命周期；视频和 Stereo 使用自身活动状态调度，不套用旧 Cosmic 的 5 秒停帧时间。视频不显示无作用的桌面保持锁屏开关；Stereo 不显示循环动画开关。
+RenderLoop manages the sensor and decoder lifecycle. Video and Stereo schedule by their own activity state instead of the old 5-second stop time of Cosmic. Videos do not show the keep-lock-on-home switch, which would have no effect, and Stereo does not show the loop animation switch.
 
-## 验证
+## Verification
 
-- 完整生产构建及其必需检查通过，日志 `build/flyme9-extra-build-final.log`。
-- Stereo 20 项 host 测试通过；视频播放时钟与解码回调故障注入测试通过。
-- 主力机 Adreno 830 实际 GPU / MediaCodec 测试：六款各两轮、12 cases、1861 checks，通过标记 `FLYME_EXTRA_OK`。
-- 实际验证首帧垫图、真正视频输出（hasFrame 和异步回调）、连续帧变化、隐藏冻结、恢复续播、三场景、Stereo 视差和 keepLock、重复创建释放。
-- 独立测试包已卸载。日志、截图见 `build/flyme-extra/`，测试可通过 `python tools/check_flyme9_extra.py --serial SERIAL` 重跑。
-- APK 内新增资源与本地逐字节一致，六项 catalog 映射完整。
-- 已覆盖安装主应用；安装包与设备 base.apk 的 SHA-256 一致：`2be6703d2e12a103266c587da2d270ed3d5083c6313f0f002aa055f39abc3e31`。
-- `release/expected.json` 对应当前产物，`python tools/verify_release.py` 通过。
+- The full production build and its required checks passed; log: `build/flyme9-extra-build-final.log`.
+- 20 Stereo host tests passed. The video playback clock and decode callback fault injection tests passed.
+- GPU and MediaCodec test on the main device's Adreno 830: two rounds for each of the six, 12 cases, 1861 checks, pass marker `FLYME_EXTRA_OK`.
+- Actually verified: first-frame picture, real video output (hasFrame and asynchronous callbacks), change between consecutive frames, freeze while hidden, continued playback on resume, three scenes, Stereo parallax and keepLock, repeated creation and release.
+- The standalone test package was uninstalled. Logs and screenshots are in `build/flyme-extra/`. Run it again with `python tools/check_flyme9_extra.py --serial SERIAL`.
+- The new resources in the APK match the local files byte for byte, and all six catalog mappings are complete.
+- The main app was installed over the old one. The APK and the device's base.apk have the same SHA-256: `2be6703d2e12a103266c587da2d270ed3d5083c6313f0f002aa055f39abc3e31`.
+- `release/expected.json` matches this build, and `python tools/verify_release.py` passed.
 
-上述记录为 0.4.34 接入时的验证；后续 0.4.35 继续保留已验收的 0.4.33 时钟缩放逻辑。
+These records describe the verification for 0.4.34. The later 0.4.35 keeps the clock scaling accepted in 0.4.33.
 
-## 0.4.35 补充
+## Added in 0.4.35
 
-三款 Stereo 增加 −50～+50 灵敏度和默认开启的「息屏保持动态效果」。0 为 Flyme 原版响应，负档倍率为 `10^(value/50)`，正档为 `2^(value/50)`。配置直接在 GL 线程热更新，AOD 开关同时控制可见 AOD 的感应；完全黑屏、壁纸不可见或被已确认不透明的官方音乐背景覆盖时停止绘制和传感器。
+The three Stereo wallpapers gained a sensitivity of -50 to +50 and the switch "Keep animating on AOD", on by default. 0 is Flyme's original response. Negative values multiply by `10^(value/50)`, positive ones by `2^(value/50)`. The setting updates live on the GL thread. The AOD switch also controls sensing on a visible AOD. Drawing and sensors stop when the screen is fully black, the wallpaper is not visible, or it is covered by an official music background confirmed to be opaque.
 
-Stereo host 检查共 37 项通过，用户主力机实测 3D 正常。独立 RenderLoop 生命周期测试完成编译，未取得通过结果，不计入实机通过项；其测试包已停止并卸载。
+37 Stereo host checks passed, and the user confirmed that 3D works on the main device. The standalone RenderLoop lifecycle test compiled but gave no passing result, so it is not counted as passed on a device; its test package was stopped and uninstalled.
 
-0.4.35 安装包与设备 base.apk 的 SHA-256 一致：`d8b8fe30809ce9f05b70ef9950f49736689903edee5ce80453cf63d0ebdcaae8`。发布清单为 `release/expected.json`，云端发布前必须重新构建并逐字节校验。
+The 0.4.35 APK and the device's base.apk have the same SHA-256: `d8b8fe30809ce9f05b70ef9950f49736689903edee5ce80453cf63d0ebdcaae8`. The release list is `release/expected.json`; a cloud release must rebuild and compare byte for byte first.
