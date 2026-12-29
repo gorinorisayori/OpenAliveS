@@ -14,7 +14,9 @@ To get builds that update each other, create one keystore, keep it outside the r
 
 ### Releases
 
-Only `v*` tags, or a manual run with `release` ticked, publish a release. That needs the signing secret and a passing `python tools/verify_release.py`: the APK, SHA256SUMS, MD5SUMS and build-report.json must match the reviewed local build recorded in `release/expected.json`, byte for byte. If anything differs, nothing is published, and the build artifact can still be downloaded. `release/expected.json` still describes the original author's 0.4.43-preview; replace it with the hashes of a reviewed local build before the first release of this fork.
+Only `v*` tags, or a manual run with `release` ticked, publish a signed release. That needs the signing secret and a passing `python tools/verify_release.py`: the APK, SHA256SUMS, MD5SUMS and build-report.json must match the reviewed local build recorded in `release/expected.json`, byte for byte. If anything differs, nothing is published, and the build artifact can still be downloaded. `release/expected.json` still describes the original author's 0.4.43-preview; replace it with the hashes of a reviewed local build before the first release of this fork.
+
+For phone tests, a manual run with a `test_tag` such as `test-1` publishes the APK of that run as a pre-release, with its SHA-256. It skips the signing secret and the byte-for-byte check, so it is not a verified release. Without the secret, every test build has a new one-time key, and the previous one must be uninstalled first.
 
 The run summary shows the MD5 and SHA-256 of the APK, so you can compare them without downloading it. ZIP timestamps, permissions, entry order and compression level are fixed, reports use LF line endings, and Rust build paths are mapped to a fixed prefix.
 

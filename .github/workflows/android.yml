@@ -12,6 +12,10 @@ on:
         description: 'Publish the current version after a successful build'
         type: boolean
         default: false
+      test_tag:
+        description: 'Publish this build as an unverified test pre-release with this tag, such as test-1'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -121,3 +125,29 @@ jobs:
           fi
           gh release create "$tag" dist/*.apk dist/SHA256SUMS dist/MD5SUMS dist/build-report.json \
             --target "$GITHUB_SHA" --title "OpenAlive $version" --prerelease --notes-file docs/release-notes.md
+
+  # By hand only: shares the APK of this run for phone tests. It is never a signed release,
+  # so it uses its own test-N tags and does not touch the checks above.
+  test-release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.test_tag != '' && !inputs.release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: OpenAlive-arm64-v8a
+          path: dist/
+      - name: Publish test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_TAG: ${{ inputs.test_tag }}
+        run: |
+          if [[ ! "$TEST_TAG" =~ ^test-[0-9]+$ ]]; then echo '::error::The tag must look like test-1'; exit 1; fi
+          (cd dist && sha256sum --check SHA256SUMS)
+          version=$(python3 -c 'import json; print(json.load(open("dist/build-report.json"))["version"])')
+          gh release create "$TEST_TAG" dist/*.apk dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "OpenAlive $version ($TEST_TAG, untested)" --prerelease \
+            --notes-file docs/test-release-notes.md
