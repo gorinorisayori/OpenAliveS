@@ -19,7 +19,7 @@ permissions:
 jobs:
   apply:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +79,13 @@ jobs:
         run: |
           package=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump packagename "$RUNNER_TEMP"/apk/*.apk)
           python3 tests/emulator/apply.py "$RUNNER_TEMP"/apk/*.apk out "$package"
+      - name: Mix effects and move the home screen
+        # Published builds can be older than this test.
+        if: always() && inputs.artifact != ''
+        run: |
+          sudo apt-get install -y -qq python3-pil >/dev/null
+          package=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump packagename "$RUNNER_TEMP"/apk/*.apk)
+          python3 tests/emulator/mix.py out/mix "$package"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

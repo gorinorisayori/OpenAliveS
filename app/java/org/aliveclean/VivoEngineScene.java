@@ -36,7 +36,7 @@ final class VivoEngineScene implements AutoCloseable {
     VivoEngineScene(VivoEngineRuntime runtime,VivoOptions options,int width,int height,List<Bitmap> photos,
             Bitmap subject,Bitmap paint,boolean preview,Runnable invalidate)throws Exception{
         api=new VivoCalls(runtime);family=options.family;this.width=width;this.height=height;this.preview=preview;this.invalidate=invalidate;this.options=VivoOptions.parse(options.json());
-        zoom.enabled(options.wallpaperZoom,mode,System.nanoTime());
+        zoom.enabled(zooms(options),mode,System.nanoTime());
         try{
             String renderName=family==VivoOptions.LIQUID?"naturaleffects.NaturalEffectsPreRender":family==VivoOptions.RASTER?"raster.RasterPreRender":"effectscard.EffectsCardPreRender";
             Object settings=api.make(R+"b",new Class<?>[0]);api.set(settings,"designWidth",width);api.set(settings,"designHeight",height);
@@ -168,16 +168,18 @@ final class VivoEngineScene implements AutoCloseable {
     }
     void mode(int next,boolean animate){transition(next,animate,nightLevel,aodMask);}
     void transition(int next,boolean animate,float night,float mask){
-        mode=next;nightLevel=night;aodMask=mask;long now=visible?System.nanoTime():0L;
+        mode=next;nightLevel=night;aodMask=options.aodEffect<0?mask:0;long now=visible?System.nanoTime():0L;
         zoom.mode(next,animate,now);dim.target(nightLevel,aodMask,next,animate,now);updateAnimation();
     }
     void finish(){zoom.pause();dim.pause();}
     void darkWallpaper(boolean dark,boolean animate){nightLevel=dark?.76f:1f;dim.target(nightLevel,aodMask,mode,animate,visible?System.nanoTime():0L);invalidate.run();}
+    // A photo effect for AOD brings its own size and darkness.
+    private static boolean zooms(VivoOptions o){return o.wallpaperZoom&&o.aodEffect<0;}
     boolean animateInAod(){return options.animateInAod();}
     boolean transitionActive(){return zoom.active()||dim.active();}
     boolean updateSensitivity(VivoOptions next){
         if(closed||!options.sameScene(next))return false;
-        if(options.wallpaperZoom!=next.wallpaperZoom){zoom.enabled(next.wallpaperZoom,mode,System.nanoTime());invalidate.run();}
+        if(options.wallpaperZoom!=next.wallpaperZoom){zoom.enabled(zooms(next),mode,System.nanoTime());invalidate.run();}
         boolean animationChanged=options.aodAnimation!=next.aodAnimation;
         options=VivoOptions.parse(next.json());int relative=next.sensitivity;
         if(animationChanged){updateAnimation();invalidate.run();}

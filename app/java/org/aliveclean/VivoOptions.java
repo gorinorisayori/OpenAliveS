@@ -25,6 +25,9 @@ final class VivoOptions {
     }
     float x=.5f,y=.5f,zoom=1;
     boolean wallpaperZoom=true,aodAnimation=true;
+    /** Photo effects of the other screens over this wallpaper: -1, 0 and 6 leave AOD, lock and home as Vivo draws them. */
+    int aodEffect=-1,lockEffect,homeEffect=6;
+    boolean mixed(){return aodEffect>=0||lockEffect!=0||homeEffect!=6;}
     VivoOptions(int family){this.family=family;area=family==LIQUID?2:family==FLASH?1:4;}
     static VivoOptions parse(String text){
         if(text==null||text.isEmpty())return null;
@@ -36,6 +39,8 @@ final class VivoOptions {
             o.sensitivity=Math.max(-50,Math.min(50,j.optInt("sensitivity",0)));
             o.wallpaperZoom=j.optBoolean("wallpaperZoom",true);
             o.aodAnimation=j.optBoolean("aodAnimation",true);
+            o.aodEffect=Math.max(-1,Math.min(5,j.optInt("aodEffect",-1)));
+            o.lockEffect=Math.max(0,Math.min(3,j.optInt("lockEffect",0)));o.homeEffect=Math.max(6,Math.min(9,j.optInt("homeEffect",6)));
             String pattern=j.optString("pattern",o.pattern);if(pattern.matches("d5_pattern_[a-z0-9_-]+"))o.pattern=pattern;
             o.paint=safe(j.optString("paint"));o.subject=safe(j.optString("subject"));o.video=safe(j.optString("video"));
             o.videoFirstFrame=safe(j.optString("videoFirstFrame"));o.videoDuration=Math.max(0,j.optLong("videoDuration"));
@@ -62,7 +67,8 @@ final class VivoOptions {
             return new JSONObject().put("slots",transforms).put("family",family).put("style",style).put("area",area).put("refraction",refraction)
             .put("pattern",pattern).put("paint",paint).put("subject",subject).put("video",video).put("sensitivity",sensitivity)
             .put("videoFirstFrame",videoFirstFrame).put("videoDuration",videoDuration).put("videoFrames",videoFrames).put("videoRate",videoRate)
-            .put("photos",new JSONArray(photos)).put("rasterVideos",clips).put("x",x).put("y",y).put("zoom",zoom).put("wallpaperZoom",wallpaperZoom).put("aodAnimation",aodAnimation).toString();}
+            .put("photos",new JSONArray(photos)).put("rasterVideos",clips).put("x",x).put("y",y).put("zoom",zoom).put("wallpaperZoom",wallpaperZoom).put("aodAnimation",aodAnimation)
+            .put("aodEffect",aodEffect).put("lockEffect",lockEffect).put("homeEffect",homeEffect).toString();}
         catch(JSONException impossible){throw new IllegalStateException(impossible);}
     }
     String engineJson(){

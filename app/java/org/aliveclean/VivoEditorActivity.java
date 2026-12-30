@@ -25,6 +25,8 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     private final PhotoViewport crop=new PhotoViewport();
     private int imageWidth=1080,imageHeight=2400;
     private boolean busy,resumed;
+    private int mode=1;
+    private final TextView[] sceneTabs=new TextView[3];
     private ApplyCheck applyCheck;
     private final Handler main=new Handler(Looper.getMainLooper());
     private Dialog panel;
@@ -46,7 +48,11 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         });
         if(state!=null){applyCheck.restore(state);pendingMedia=state.getParcelable("pendingMedia");pendingMediaRequest=state.getInt("pendingMediaRequest");}
         if(options==null||options.family!=family)options=new VivoOptions(family);
-        new SceneOptions(getSharedPreferences(SceneOptions.APPLIED,0)).save(getSharedPreferences(SceneOptions.DRAFT,0));saveDraft();
+        if(state==null){
+            SceneOptions applied=new SceneOptions(getSharedPreferences(SceneOptions.APPLIED,0));applied.save(getSharedPreferences(SceneOptions.DRAFT,0));
+            if(applied.vivo==null||applied.vivo.family!=family)SceneOptions.resetPosition(getSharedPreferences(SceneOptions.DRAFT,0).edit()).apply();
+        }else mode=state.getInt("mode",1);
+        saveDraft();
         root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
         VivoUi.fitSystemBars(root);
         status=new TextView(this);status.setTextColor(-1);status.setGravity(Gravity.CENTER);status.setText("Loading wallpaper");root.addView(status,new FrameLayout.LayoutParams(-1,-1));
@@ -59,7 +65,8 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         FrameLayout header=new FrameLayout(this);column.addView(header,new LinearLayout.LayoutParams(-1,ui.dp(54)));
         TextView cancel=button("Cancel");FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(ui.dp(84),ui.dp(36),Gravity.START|Gravity.CENTER_VERTICAL);cp.leftMargin=ui.dp(18);header.addView(cancel,cp);cancel.setOnClickListener(v->finish());
         apply=button("Apply");apply.setEnabled(!busy);FrameLayout.LayoutParams ap=new FrameLayout.LayoutParams(ui.dp(84),ui.dp(36),Gravity.END|Gravity.CENTER_VERTICAL);ap.rightMargin=ui.dp(18);header.addView(apply,ap);apply.setOnClickListener(v->applyWallpaper());
-        TextView scene=ui.text("Lock",18);column.addView(scene,new LinearLayout.LayoutParams(-1,ui.dp(36)));
+        LinearLayout scenes=new LinearLayout(this);scenes.setGravity(Gravity.CENTER);column.addView(scenes,new LinearLayout.LayoutParams(-1,ui.dp(36)));
+        for(int i=0;i<3;i++){final int scene=i;sceneTabs[i]=ui.text(new String[]{"AOD","Lock","Home"}[i],17);scenes.addView(sceneTabs[i],new LinearLayout.LayoutParams(ui.dp(72),-1));sceneTabs[i].setOnClickListener(v->show(scene,true));}
         FrameLayout previewSlot=new FrameLayout(this){@Override protected void onMeasure(int ws,int hs){super.onMeasure(ws,hs);int maxW=getMeasuredWidth()-ui.dp(74),maxH=getMeasuredHeight()-ui.dp(10);float aspect=(float)getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().heightPixels;int w=Math.min(maxW,Math.round(maxH*aspect)),h=Math.min(maxH,Math.round(w/aspect));if(getChildCount()>0)getChildAt(0).measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));}};
         column.addView(previewSlot,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout frame=new FrameLayout(this);GradientDrawable outline=new GradientDrawable();outline.setColor(Color.BLACK);outline.setCornerRadius(ui.dp(28));outline.setStroke(ui.dp(1),0xff444444);frame.setBackground(outline);frame.setClipToOutline(true);
@@ -73,9 +80,44 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         else {
             LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER);column.addView(footer,new LinearLayout.LayoutParams(-1,ui.dp(98)));
             footer(footer,"Wallpaper","ic_decorate_refresh",()->showWallpaperChoices());footer(footer,"Decorate","ic_unlock_decorate",()->showPanel(0));
+            screenButtons(column);
         }
-        renderer=new RenderLoop(this,SceneOptions.DRAFT);renderer.visible(resumed);renderer.mode(1,false);
+        renderer=new RenderLoop(this,SceneOptions.DRAFT);renderer.visible(resumed);show(mode,false);
         if(pendingMedia!=null){Intent ready=pendingMedia;int request=pendingMediaRequest;pendingMedia=null;onActivityResult(request,RESULT_OK,ready);}
+    }
+    private void show(int scene,boolean animate){mode=scene;renderer.mode(scene,animate);for(int i=0;i<3;i++)sceneTabs[i].setTextColor(i==scene?0xff70aeff:0xff9a9a9a);}
+    private void screenButtons(LinearLayout parent){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);parent.addView(row,new LinearLayout.LayoutParams(-1,ui.dp(48)));
+        String[] names={"AOD & home effects","Home position"};Runnable[] clicks={()->showEffects(),()->startActivity(new Intent(this,HomePositionActivity.class))};
+        for(int i=0;i<2;i++){
+            final Runnable click=clicks[i];TextView b=ui.text(names[i],14);b.setBackground(ui.capsule());
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ui.dp(156),ui.dp(38));lp.setMargins(ui.dp(5),0,ui.dp(5),0);row.addView(b,lp);b.setOnClickListener(v->{if(!busy)click.run();});
+        }
+    }
+    /** OpenAlive's photo effects, drawn over the moving Vivo picture. */
+    private void showEffects(){
+        if(panel!=null)panel.dismiss();panel=new Dialog(this);LinearLayout body=new LinearLayout(ui);body.setOrientation(1);body.setPadding(0,ui.dp(14),0,ui.dp(18));
+        GradientDrawable background=new GradientDrawable();background.setColor(0xfffafafa);background.setCornerRadii(new float[]{ui.dp(28),ui.dp(28),ui.dp(28),ui.dp(28),0,0,0,0});body.setBackground(background);
+        TextView title=ui.panelText("AOD & home effects",20);title.setTypeface(null,Typeface.BOLD);body.addView(title,new LinearLayout.LayoutParams(-1,ui.dp(44)));
+        effectRow(body,0,"AOD animation",new String[]{"Vivo original","Set Sail","Leave Light","Moon & Star","Light Start","Mountain","Galaxy"},options.aodEffect+1,i->options.aodEffect=i-1);
+        String[] glass={"None","Reeded","Wave","Frosted"};
+        effectRow(body,1,"Lock screen texture",glass,options.lockEffect,i->options.lockEffect=i);
+        effectRow(body,2,"Home screen effect",glass,options.homeEffect-6,i->options.homeEffect=i+6);
+        TextView hint=ui.panelText("The Vivo motion keeps running underneath",12);hint.setTextColor(0xff888888);body.addView(hint,new LinearLayout.LayoutParams(-1,ui.dp(28)));
+        panel.setContentView(body);Window window=panel.getWindow();window.setBackgroundDrawableResource(android.R.color.transparent);window.setDimAmount(0);window.setGravity(Gravity.BOTTOM);panel.show();window.setLayout(-1,-2);
+    }
+    private void effectRow(LinearLayout parent,int scene,String name,String[] labels,int selected,java.util.function.IntConsumer choose){
+        TextView label=ui.panelText(name,14);label.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);label.setPadding(ui.dp(24),0,ui.dp(24),0);parent.addView(label,new LinearLayout.LayoutParams(-1,ui.dp(34)));
+        HorizontalScrollView scroll=new HorizontalScrollView(ui);scroll.setHorizontalScrollBarEnabled(false);LinearLayout row=new LinearLayout(ui);row.setPadding(ui.dp(18),0,ui.dp(18),0);scroll.addView(row);parent.addView(scroll,new LinearLayout.LayoutParams(-1,ui.dp(46)));
+        TextView[] chips=new TextView[labels.length];
+        for(int i=0;i<labels.length;i++){
+            final int index=i;TextView chip=chips[i]=ui.panelText(labels[i],14);chip.setPadding(ui.dp(16),0,ui.dp(16),0);chip(chip,i==selected);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,ui.dp(36));lp.setMargins(ui.dp(5),ui.dp(5),ui.dp(5),ui.dp(5));row.addView(chip,lp);
+            chip.setOnClickListener(v->{for(int c=0;c<chips.length;c++)chip(chips[c],c==index);choose.accept(index);saveDraft();show(scene,mode!=scene);});
+        }
+    }
+    private void chip(TextView view,boolean selected){
+        GradientDrawable d=new GradientDrawable();d.setCornerRadius(ui.dp(18));d.setColor(selected?0xff0f77ff:0xffe8e8ec);view.setBackground(d);view.setTextColor(selected?Color.WHITE:0xff111111);view.setSelected(selected);
     }
     private TextView button(String name){TextView t=ui.text(name,16);t.setBackground(ui.official("ic_theme_editer_title_bg"));return t;}
     private void footer(LinearLayout row,String title,String icon,Runnable action){
@@ -201,6 +243,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         String[] names={"Pick several","Tilt video","Effects"};
         Runnable[] clicks={()->chooseMedia(VivoMediaSelection.BATCH_IMAGES),()->chooseMedia(VivoMediaSelection.VIDEO),()->showPanel(0)};
         for(int i=0;i<names.length;i++){final Runnable click=clicks[i];TextView button=ui.text(names[i],14);actions.addView(button,new LinearLayout.LayoutParams(0,-1,1));button.setOnClickListener(v->{if(!busy)click.run();});}
+        screenButtons(slots);
         updateSlotDetails();
     }
     private void updateSlotDetails(){
@@ -309,6 +352,6 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     @Override public void onSurfaceTextureUpdated(SurfaceTexture texture){}
     @Override protected void onResume(){super.onResume();resumed=true;if(renderer!=null)renderer.visible(true);applyCheck.resume();}
     @Override protected void onPause(){resumed=false;applyCheck.pause();if(renderer!=null)renderer.visible(false);super.onPause();}
-    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("options",options.json());applyCheck.save(state);if(pendingMedia!=null){state.putParcelable("pendingMedia",pendingMedia);state.putInt("pendingMediaRequest",pendingMediaRequest);}}
+    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putString("options",options.json());state.putInt("mode",mode);applyCheck.save(state);if(pendingMedia!=null){state.putParcelable("pendingMedia",pendingMedia);state.putInt("pendingMediaRequest",pendingMediaRequest);}}
     @Override protected void onDestroy(){applyCheck.cancel();main.removeCallbacksAndMessages(null);if(panel!=null)panel.dismiss();if(maskEditor!=null)maskEditor.close();if(slotEditor!=null)slotEditor.close();if(renderer!=null)renderer.close();super.onDestroy();}
 }

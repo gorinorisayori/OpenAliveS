@@ -27,8 +27,11 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
         if(draft.getInt("aod",0)<0)draft.edit().putInt("aod",0).apply();
         if(state==null){
             mode=Math.max(0,Math.min(2,getIntent().getIntExtra("scene",1)));
-            draft.edit().remove("vivo").apply();
             int variant=getIntent().getIntExtra("cosmic_variant",0);
+            SceneOptions before=new SceneOptions(draft);
+            if(before.vivo!=null||(SceneOptions.supportedCosmic(variant)?before.cosmic!=variant:getIntent().getBooleanExtra("photo_editor",false)&&before.cosmic!=0))
+                SceneOptions.resetPosition(draft.edit()).apply();
+            draft.edit().remove("vivo").apply();
             if(SceneOptions.supportedCosmic(variant))draft.edit().putInt("cosmic",variant).apply();
             else if(getIntent().getBooleanExtra("photo_editor",false))draft.edit().putInt("cosmic",0).apply();
         }
@@ -50,6 +53,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 @Override public void keepLock(boolean value){draft.edit().putBoolean("cosmic_keep_lock",value).apply();showScene();}
                 @Override public void continuous(String key,boolean value){draft.edit().putBoolean(key,value).apply();showScene();}
                 @Override public void customColor(String key,int value){draft.edit().putInt(key,value).apply();if(editor!=null)editor.customColors(new SceneOptions(draft));}
+                @Override public void homePosition(){startActivity(new Intent(MainActivity.this,HomePositionActivity.class));}
                 @Override public void stereoSensitivity(int value){draft.edit().putInt("stereo_sensitivity",value).apply();}
             },this);
             showScene();
@@ -114,7 +118,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
         if(request==31){
             if(result==RESULT_OK&&data!=null){String name=data.getStringExtra("photo");
                 if(name!=null&&name.matches("crop-[A-Za-z0-9._-]+")&&new File(getFilesDir(),name).isFile()){
-                    SharedPreferences.Editor edit=draft.edit().putInt("cosmic",0).putString(importTarget==1?"home_photo":"photo",name);
+                    SharedPreferences.Editor edit=SceneOptions.resetPosition(draft.edit()).putInt("cosmic",0).putString(importTarget==1?"home_photo":"photo",name);
                     if(importTarget==1)edit.putBoolean("home_follow_lock",false);edit.apply();
                 }
             }
@@ -177,7 +181,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                     // Immutable image + one preference transaction keeps the active wallpaper intact.
                     if(target==2){importBusy(false);openFrameCrop(completed.getName(),true);return;}
                     if(cropPhoto){importBusy(false);startActivityForResult(new Intent(this,PhotoCropActivity.class).putExtra("photo",completed.getName()),31);return;}
-                    SharedPreferences.Editor edit=draft.edit().putInt("cosmic",0).putString(target==1?"home_photo":"photo",completed.getName());
+                    SharedPreferences.Editor edit=SceneOptions.resetPosition(draft.edit()).putInt("cosmic",0).putString(target==1?"home_photo":"photo",completed.getName());
                     if(target==1)edit.putBoolean("home_follow_lock",false);
                     edit.apply();importBusy(false);showScene();
                 });

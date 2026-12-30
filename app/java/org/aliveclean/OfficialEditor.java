@@ -23,6 +23,7 @@ final class OfficialEditor implements AutoCloseable {
         default void keepLock(boolean value){}
         default void continuous(String key,boolean value){}
         default void stereoSensitivity(int value){}
+        default void homePosition(){}
         default void customColor(String key,int value){}
     }
     private final Activity activity;
@@ -123,6 +124,15 @@ final class OfficialEditor implements AutoCloseable {
         TextView reset=new TextView(ui);reset.setText("Restore default (0)");reset.setTextSize(13);reset.setTextColor(0xff70aeff);
         reset.setPadding(dp(16),dp(8),dp(16),dp(8));stereoControls.addView(reset);
         reset.setOnClickListener(v->{if(!busy){stereoSensitivity.setProgress(50);stereoLabel(0);actions.stereoSensitivity(0);}});
+        TextView position=new TextView(ui);position.setText("Home screen position  ›");position.setTextColor(-1);position.setTextSize(15);
+        position.setPadding(dp(16),dp(14),dp(16),dp(14));cosmicControls.addView(position);
+        position.setOnClickListener(v->{if(busy)return;if(cosmicDialog!=null)cosmicDialog.dismiss();actions.homePosition();});
+        View positionBar=ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null),positionButton=ui.find(positionBar,"btn_alive_texture");
+        ((ViewGroup)positionButton.getParent()).removeView(positionButton);
+        ((TextView)ui.find(positionButton,"tv_alive_texture")).setText("Position");
+        View homeEffect=ui.find(bars[2],"btn_alive_effect");ViewGroup homeButtons=(ViewGroup)homeEffect.getParent();
+        homeButtons.addView(positionButton,homeButtons.indexOfChild(homeEffect)+1);
+        positionButton.setOnClickListener(v->{if(!busy)actions.homePosition();});
         View settingsBar=ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null);
         cosmicSettings=ui.find(settingsBar,"btn_alive_texture");
         ((ViewGroup)cosmicSettings.getParent()).removeView(cosmicSettings);

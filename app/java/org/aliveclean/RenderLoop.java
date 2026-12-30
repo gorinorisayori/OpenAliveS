@@ -25,6 +25,11 @@ final class RenderLoop {
     private SceneOptions renderedOptions;
     private boolean stereoAodAnimation=true;
     private VivoEngineScene vivo;
+    private final HomePose pose=new HomePose();
+    private final GlStateGuard guard=new GlStateGuard();
+    private WallpaperStage stage;
+    private float[] shown;
+    private boolean homeStaged;
     private boolean vivoDarkWallpaper;
     private float vivoAodMask=.5f;
     private long cosmicUntil;
@@ -62,11 +67,14 @@ final class RenderLoop {
     private final Object cropLock=new Object();
     private float pendingCropX=.5f,pendingCropY=.5f,pendingCropZoom=1;
     private boolean cropQueued,cropFinal;
-    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->reload();
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&key.startsWith(SceneOptions.POSE))readPose();else reload();};
     RenderLoop(Context context){this(context,SceneOptions.APPLIED);}
     RenderLoop(Context context,String name){this.context=context.getApplicationContext();preview=SceneOptions.DRAFT.equals(name);preferences=context.getSharedPreferences(name,0);thread.start();handler=new Handler(thread.getLooper());preferences.registerOnSharedPreferenceChangeListener(changes);}
     void attach(Surface surface,int w,int h){handler.post(()->{release();if(!surface.isValid()||w<1||h<1)return;try{init(surface,w,h);schedule();}catch(Exception e){Log.e("AliveClean","Renderer initialization failed",e);release();}});}
-    void touch(int action,float x,float y){handler.post(()->{if(vivo!=null)vivo.touch(action,x,y);if(cosmic!=null&&action==0){cosmic.interaction();schedule();}});}
+    void touch(int action,float x,float y){handler.post(()->{if(vivo!=null){float[] r=shown;if(r==null)vivo.touch(action,x,y);else vivo.touch(action,r[0]+x*r[2],r[1]+y*r[3]);}if(cosmic!=null&&action==0){cosmic.interaction();schedule();}});}
+    /** Position while a finger or slider moves in the editor; the stored one follows later. */
+    void homePose(HomePose.Settings value){handler.post(()->{pose.set(value);schedule();});}
+    private void readPose(){if(!closed)homePose(new SceneOptions(preferences).homePose);}
     void vivoDarkWallpaper(boolean dark){handler.post(()->{vivoDarkWallpaper=dark;if(vivo!=null){vivo.darkWallpaper(dark,renderingVisible());schedule();}});}
     void vivoCrop(float x,float y,float zoom){
         queueCrop(x,y,zoom,false);
@@ -116,6 +124,7 @@ final class RenderLoop {
         }
     }
     private void finishAwakePose(){
+        pose.finish();
         if(vivo!=null)vivo.finish();
         if(cosmic!=null)cosmic.motion().finish();
         if(textureMotion!=null)textureMotion.finish();
@@ -135,6 +144,7 @@ final class RenderLoop {
         if(cosmic!=null&&mode!=next){cosmic.motion().change(next,animate);cosmicUntil=System.nanoTime()+5_000_000_000L;}
         // Apply the wake target and scene together, before any frame can be submitted.
         if(vivo!=null&&(mode!=next||lightSnapshot)){vivo.transition(next,animate,vivoDarkWallpaper?.76f:1f,vivoAodMask);vivo.visible(renderingVisible());}
+        if(mode!=next||!animate)pose.mode(next,animate);
         mode=next;updateCosmicLifecycle();if(textureMotion!=null){textureMotion.change(next,animate);textureMotion.pause(next==0&&!renderingVisible());}if(motion!=null){if(frameMotion!=null){frameMotion.change(next,motion);if(!animate)frameMotion.finish();if(!renderingVisible())frameMotion.pause(true);}motion.change(next);if(!animate)motion.finish();if(!renderingVisible())motion.pause(true);}schedule();
     });}
     private boolean renderingVisible(){return visible&&!backdropCovered;}
@@ -198,7 +208,7 @@ final class RenderLoop {
         if(cosmic!=null){cosmic.close();cosmic=null;}
     }
     private void createScene(SceneOptions options)throws IOException{
-        renderedOptions=options;stereoAodAnimation=options.stereoAodAnimation;
+        renderedOptions=options;stereoAodAnimation=options.stereoAodAnimation;pose.set(options.homePose);pose.mode(mode,false);
         if(options.vivo!=null){
             try{
                 VivoEngineRuntime runtime=VivoEngineRuntime.prepare(context).get(20,java.util.concurrent.TimeUnit.SECONDS);
@@ -206,7 +216,13 @@ final class RenderLoop {
                 try(VivoImages images=VivoImages.load(context,runtime,options.vivo)){
                     vivo=new VivoEngineScene(runtime,options.vivo,width,height,images.photos,images.subject,images.paint,preview,()->handler.post(()->schedule()));
                 }
-                vivo.transition(mode,false,vivoDarkWallpaper?.76f:1f,vivoAodMask);vivo.visible(renderingVisible());pacer.reset();return;
+                vivo.transition(mode,false,vivoDarkWallpaper?.76f:1f,vivoAodMask);vivo.visible(renderingVisible());
+                if(options.vivo.mixed())try{
+                    // The Vivo frame takes the place of the photo. Full-screen AOD at zero strength leaves it unchanged.
+                    int effect=options.vivo.aodEffect;guard.enter();createPhotoScene(options,effect<0?101:effect,options.vivo.lockEffect,options.vivo.homeEffect);
+                    if(effect<0)motion.values[SceneMotion.FULL]=motion.values[SceneMotion.FULL+1]=0;
+                }finally{guard.leave();}
+                pacer.reset();return;
             }catch(Exception e){throw new IOException("Vivo engine initialization failed",e);}
         }
         cosmicContinuousAod=options.cosmicContinuousAod;cosmicContinuousHome=options.cosmicContinuousHome;
@@ -223,15 +239,19 @@ final class RenderLoop {
             cosmicUntil=System.nanoTime()+5_000_000_000L;
             applyAodRegion();choreographer=Choreographer.getInstance();pacer.reset();return;
         }
-        int lock=options.lock,home=options.home;
-        scene=NativeScene.create(width,height,mode,options.aod,lock,home);
+        createPhotoScene(options,options.aod,options.lock,options.home);
+    }
+    private void createPhotoScene(SceneOptions options,int aod,int lock,int home)throws IOException{
+        boolean ownPhotos=options.vivo==null,paired=ownPhotos&&options.pairedFrame();
+        if(!ownPhotos)sailContinuousAod=aod==0&&options.sailContinuousAod;
+        scene=NativeScene.create(width,height,mode,aod,lock,home);
         if(scene==0)throw new IllegalStateException("Native scene creation failed; see shader log");
-        motion=new SceneMotion(width,height,mode,PhotoStyle.supported(options.aod)?-1:options.aod,lock,home,false);
+        motion=new SceneMotion(width,height,mode,PhotoStyle.supported(aod)||!ownPhotos&&aod==101?-1:aod,lock,home,false);
         textureMotion=new TextureMotion(width,height,mode,lock,home);
-        if(PhotoStyle.supported(options.aod)){
-            PhotoStyle style=PhotoStyle.get(options.aod);
-            frameMotion=new FrameMotion(width,height,mode,options.pairedFrame(),style);
-            if(options.pairedFrame()){
+        if(PhotoStyle.supported(aod)){
+            PhotoStyle style=PhotoStyle.get(aod);
+            frameMotion=new FrameMotion(width,height,mode,paired,style);
+            if(paired){
                 auxiliary[5]=loadPhoto(options.framePhoto,false);
                 NativeScene.texture(scene,5,auxiliary[5],homeWidth,homeHeight);
                 NativeScene.frameCrop(scene,options.frameX,options.frameY,options.frameSize,options.frameAngle);
@@ -249,11 +269,11 @@ final class RenderLoop {
         applyAodRegion();
         choreographer=Choreographer.getInstance();pacer.reset();
         NativeScene.tint(scene,options.color);
-        if(!options.pairedFrame()&&!options.followLock&&!options.homePhoto.equals(options.photo)&&new File(context.getFilesDir(),options.homePhoto).isFile()){
+        if(ownPhotos&&!paired&&!options.followLock&&!options.homePhoto.equals(options.photo)&&new File(context.getFilesDir(),options.homePhoto).isFile()){
             auxiliary[4]=loadPhoto(options.homePhoto,false);NativeScene.texture(scene,4,auxiliary[4],homeWidth,homeHeight);
         }
-        if(options.lock==3||options.home==9){loadAuxiliary(1,"shader/photo/lock/groundGlass/gray.png",false);loadAuxiliary(2,"shader/photo/lock/groundGlass/mask.png",true);}
-        if(options.aod==101)loadAuxiliary(3,"shader/photo/aod/fullAod/gray.png",false);
+        if(lock==3||home==9){loadAuxiliary(1,"shader/photo/lock/groundGlass/gray.png",false);loadAuxiliary(2,"shader/photo/lock/groundGlass/mask.png",true);}
+        if(aod==101)loadAuxiliary(3,"shader/photo/aod/fullAod/gray.png",false);
     }
     private void loadAuxiliary(int slot,String path,boolean repeat)throws IOException{
         try(InputStream in=context.getAssets().open(path)){
@@ -261,7 +281,7 @@ final class RenderLoop {
             try{auxiliary[slot]=upload(b);if(repeat){GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_S,GLES30.GL_REPEAT);GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_REPEAT);}NativeScene.texture(scene,slot,auxiliary[slot],b.getWidth(),b.getHeight());}finally{b.recycle();}
         }
     }
-    private void clearAuxiliary(){GLES30.glDeleteTextures(auxiliary.length,auxiliary,0);java.util.Arrays.fill(auxiliary,0);}
+    private void clearAuxiliary(){homeStaged=false;GLES30.glDeleteTextures(auxiliary.length,auxiliary,0);java.util.Arrays.fill(auxiliary,0);}
     private void init(Surface surface,int w,int h)throws IOException{
         SceneOptions options=new SceneOptions(preferences);attachedSurface=surface;
         width=w;height=h;display=EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
@@ -298,16 +318,17 @@ final class RenderLoop {
     }
     private void render(long time){
         if(!renderingVisible()||(scene==0&&cosmic==null&&vivo==null))return;
-        if(vivo!=null){try{vivo.draw();if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Vivo EGL swap failed");if(clockToken!=0)reportClock(false);if(vivo.transitionActive())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
+        shown=null;float progress=pose.sample(time);boolean moved=pose.used()&&progress!=0;
+        if(vivo!=null&&scene==0){try{vivo.draw();if(moved)presentMoved();if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Vivo EGL swap failed");if(clockToken!=0)reportClock(false);if(vivo.transitionActive()||pose.active())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
         if(cosmic!=null){
             try{
                 boolean continuous=preview||(mode==0?cosmicContinuousAod:cosmicContinuousHome);
                 float speed=continuous?1:Math.max(0,Math.min(1,(cosmicUntil-time)/3_000_000_000f));
                 cosmic.motion().advance(time,speed);
                 boolean ownsTiming=cosmic instanceof FlymeVideoRenderer||cosmic instanceof StereoRenderer;
-                boolean moving=cosmic.motion().active()||(!ownsTiming&&(continuous||time<cosmicUntil));
+                boolean moving=pose.active()||cosmic.motion().active()||(!ownsTiming&&(continuous||time<cosmicUntil));
                 if(pacer.due(time)||!moving){
-                    cosmic.render();
+                    cosmic.render();if(moved)presentMoved();
                     if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Cosmic EGL swap failed");
                 }
                 if(moving)schedule();
@@ -323,14 +344,23 @@ final class RenderLoop {
                 // the final one. Geometry, photo blend and paper share one sample.
                 if(!frameSample.pending)frameSample.captureTextures(textureMotion);
                 frameSample.capture(frameMotion,motion,SystemClock.uptimeMillis());
-                if(!masks.upload(frameSample.mask,auxiliary[0])){if(!masks.failed())schedule();else reportClock(false);return;}
+                boolean uploaded;try{if(vivo!=null)guard.enter();uploaded=masks.upload(frameSample.mask,auxiliary[0]);}finally{guard.leave();}
+                if(!uploaded){if(!masks.failed())schedule();else reportClock(false);return;}
                 if(!NativeScene.frame(scene,frameSample.effect))throw new IllegalStateException("Invalid frame effect packet");
             }
             if(Diagnostics.TRACE&&mode==0&&!stateReported&&motion.values[0]>.999f){stateReported=true;Log.i("AliveClean","AOD frame lensScale="+motion.values[4]+" x="+motion.values[8]+" y="+motion.values[9]+" viewport="+width+"x"+height+" photo="+photo);}
-            boolean moving=textureMotion.active()||motion.transitionActive()||(frameMotion!=null?frameMotion.active():mode==0&&(preview||sailContinuousAod||aodMotion.running(time)));
+            // Behind a Vivo wallpaper only the Set Sail lens moves on its own; the rest follows Vivo's own frames.
+            boolean aodMoves=vivo==null?preview||sailContinuousAod||aodMotion.running(time):renderedOptions.vivo.aodEffect==0&&(preview||sailContinuousAod||aodMotion.running(time));
+            boolean moving=pose.active()||(vivo!=null&&vivo.transitionActive())||textureMotion.active()||motion.transitionActive()||(frameMotion!=null?frameMotion.active():mode==0&&aodMoves);
             if(pacer.due(time)||!moving){
+                if(vivo!=null){vivo.draw();guard.enter();}
+                int input=photo;float inputAspect=aspect;
+                if(vivo!=null){float[] part=pose.rect((float)width/height,width,height);stage().capture();input=stage().captured(part);inputAspect=(float)width/height;if(moved)shown=part;}
+                else if(moved){input=stage().photo(0,photo,pose.rect(aspect,width,height));inputAspect=(float)width/height;}
+                stageHomePhoto(moved);
                 if(!NativeScene.effects(scene,frameMotion==null?textureMotion.packet():frameSample.textures))throw new IllegalStateException("Invalid texture effect packet");
-                if(!NativeScene.render(scene,photo,decorator,aspect,frameMotion==null?motion.packet():frameSample.base))throw new IllegalStateException("Invalid native frame packet");
+                if(!NativeScene.render(scene,input,decorator,inputAspect,frameMotion==null?motion.packet():frameSample.base))throw new IllegalStateException("Invalid native frame packet");
+                guard.leave();
                 if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("EGL swap error "+EGL14.eglGetError());
                 if(clockToken!=0&&mode==1){if(frameMotion==null)reportClock(false);else if(frameSample.expanded)reportClock(true);}
                 if(frameMotion!=null){
@@ -341,6 +371,19 @@ final class RenderLoop {
             if(moving||frameSample.pending||resumedSample)schedule();
         }catch(Exception e){Log.e("AliveClean","Frame failed",e);release();}
     }
+    private WallpaperStage stage(){if(stage==null)stage=new WallpaperStage(width,height);return stage;}
+    /** Shows the finished frame at its home screen position. */
+    private void presentMoved(){
+        shown=pose.rect((float)width/height,width,height);
+        try{guard.enter();stage().capture();stage().present(shown);}finally{guard.leave();}
+    }
+    /** A separate home photo moves by the same choice, within its own size. */
+    private void stageHomePhoto(boolean moved){
+        if(auxiliary[4]==0||!moved&&!homeStaged)return;
+        if(moved)NativeScene.texture(scene,4,stage().photo(1,auxiliary[4],pose.rect((float)homeWidth/homeHeight,width,height)),width,height);
+        else NativeScene.texture(scene,4,auxiliary[4],homeWidth,homeHeight);
+        homeStaged=moved;
+    }
     private void closeFrame(){if(textureMotion!=null){textureMotion.close();textureMotion=null;}if(scene!=0)reportClock(false);frameSample.clear();if(frameMotion!=null){frameMotion.close();frameMotion=null;}if(masks!=null){masks.close();masks=null;}}
-    private void release(){stopFrames();handler.removeCallbacks(clockFallback);if(vivo!=null){vivo.close();vivo=null;}closeCosmic();handler.removeCallbacks(reloadTask);closeFrame();if(motion!=null){motion.close();motion=null;}if(display!=EGL14.EGL_NO_DISPLAY){if(scene!=0){NativeScene.destroy(scene);scene=0;}clearAuxiliary();GLES30.glDeleteTextures(2,new int[]{photo,decorator},0);photo=decorator=0;EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT);if(window!=EGL14.EGL_NO_SURFACE)EGL14.eglDestroySurface(display,window);if(egl!=EGL14.EGL_NO_CONTEXT)EGL14.eglDestroyContext(display,egl);EGL14.eglTerminate(display);EGL14.eglReleaseThread();}display=EGL14.EGL_NO_DISPLAY;egl=EGL14.EGL_NO_CONTEXT;window=EGL14.EGL_NO_SURFACE;}
+    private void release(){guard.reset();stopFrames();handler.removeCallbacks(clockFallback);if(vivo!=null){vivo.close();vivo=null;}closeCosmic();handler.removeCallbacks(reloadTask);closeFrame();if(motion!=null){motion.close();motion=null;}if(display!=EGL14.EGL_NO_DISPLAY){if(scene!=0){NativeScene.destroy(scene);scene=0;}clearAuxiliary();if(stage!=null){stage.close();stage=null;}GLES30.glDeleteTextures(2,new int[]{photo,decorator},0);photo=decorator=0;EGL14.eglMakeCurrent(display,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_SURFACE,EGL14.EGL_NO_CONTEXT);if(window!=EGL14.EGL_NO_SURFACE)EGL14.eglDestroySurface(display,window);if(egl!=EGL14.EGL_NO_CONTEXT)EGL14.eglDestroyContext(display,egl);EGL14.eglTerminate(display);EGL14.eglReleaseThread();}display=EGL14.EGL_NO_DISPLAY;egl=EGL14.EGL_NO_CONTEXT;window=EGL14.EGL_NO_SURFACE;}
 }

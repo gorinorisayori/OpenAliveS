@@ -12,6 +12,7 @@ final class SceneOptions {
     final boolean cosmicContinuousAod,cosmicContinuousHome,sailContinuousAod;
     /** Colors of the two custom live wallpapers, kept separately. */
     final int bubbleColor,bubbleBackground,orbColor,orbBackground;
+    final HomePose.Settings homePose;
     final int stereoSensitivity;
     final boolean stereoAodAnimation;
     final float frameX,frameY,frameSize,frameAngle;
@@ -25,6 +26,7 @@ final class SceneOptions {
         bubbleBackground=0xff000000|prefs.getInt("bubble_background",0xff7b4dff);
         orbColor=0xff000000|prefs.getInt("orb_color",0xffff6fae);
         orbBackground=0xff000000|prefs.getInt("orb_background",0xff7b4dff);
+        homePose=readPose(prefs);
         stereoSensitivity=Math.max(-50,Math.min(50,prefs.getInt("stereo_sensitivity",0)));
         stereoAodAnimation=prefs.getBoolean("stereo_aod_animation",true);
         cosmicContinuousAod=prefs.getBoolean("cosmic_continuous_aod",true);
@@ -49,13 +51,26 @@ final class SceneOptions {
     }
 
     private static float finite(float v,float min,float max,float fallback){return Float.isNaN(v)||Float.isInfinite(v)?fallback:Math.max(min,Math.min(max,v));}
+    /** Keys of the home screen position; a change of these alone never rebuilds the scene. */
+    static final String POSE="home_pose_";
+    private static HomePose.Settings readPose(SharedPreferences p){
+        HomePose.Settings d=HomePose.DEFAULT;
+        return new HomePose.Settings(p.getFloat(POSE+"x",d.x),p.getFloat(POSE+"y",d.y),p.getFloat(POSE+"zoom",d.zoom),
+            p.getInt(POSE+"ms",d.ms),p.getInt(POSE+"smooth",d.smooth),p.getInt(POSE+"bounce",d.bounce));
+    }
+    static SharedPreferences.Editor writePose(SharedPreferences.Editor edit,HomePose.Settings s){
+        return edit.putFloat(POSE+"x",s.x).putFloat(POSE+"y",s.y).putFloat(POSE+"zoom",s.zoom)
+            .putInt(POSE+"ms",s.ms).putInt(POSE+"smooth",s.smooth).putInt(POSE+"bounce",s.bounce);
+    }
+    /** Another wallpaper starts centred; speed and curve stay as chosen. */
+    static SharedPreferences.Editor resetPosition(SharedPreferences.Editor edit){return edit.remove(POSE+"x").remove(POSE+"y").remove(POSE+"zoom");}
     int customColor(){return cosmic==CustomColors.ORB?orbColor:bubbleColor;}
     int customBackground(){return cosmic==CustomColors.ORB?orbBackground:bubbleBackground;}
     static boolean supportedCosmic(int c){return c==1||c==3||c==4||(c>=6&&c<=CustomColors.ORB)||(c>=101&&c<=105)||(c>=201&&c<=CustomColors.BUBBLES)||(c>=301&&c<=303)||(c>=401&&c<=403)||(c>=501&&c<=503);}
     boolean pairedFrame(){return aod==1&&framePair;}
 
     boolean save(SharedPreferences target) {
-        return target.edit().putString("vivo",vivo==null?"":vivo.json()).putInt("aod",aod).putInt("cosmic",cosmic).putInt("lock",lock)
+        return writePose(target.edit(),homePose).putString("vivo",vivo==null?"":vivo.json()).putInt("aod",aod).putInt("cosmic",cosmic).putInt("lock",lock)
             .putBoolean("cosmic_keep_lock",cosmicKeepLock)
             .putInt("bubble_color",bubbleColor).putInt("bubble_background",bubbleBackground)
             .putInt("orb_color",orbColor).putInt("orb_background",orbBackground)

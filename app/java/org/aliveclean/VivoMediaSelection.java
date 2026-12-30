@@ -21,6 +21,7 @@ final class VivoMediaSelection {
     static VivoOptions defaults(VivoOptions current){
         VivoOptions result=new VivoOptions(current.family);
         result.sensitivity=current.sensitivity;result.wallpaperZoom=current.wallpaperZoom;
+        result.aodEffect=current.aodEffect;result.lockEffect=current.lockEffect;result.homeEffect=current.homeEffect;
         return result;
     }
     void importUris(VivoEngineRuntime runtime,int kind,List<Uri> uris)throws Exception{

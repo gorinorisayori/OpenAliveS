@@ -1,3 +1,8 @@
+0.4.44-samsung.5: mixed Vivo wallpapers and a home screen position. **Checked on an emulator only, not yet on a phone.**
+
+- The Vivo wallpapers (liquid, lenticular, flash card) can now be combined with the photo effects: **AOD & home effects** in their editor offers the AOD animations, lock screen textures and home screen effects. The Vivo motion keeps running underneath. With nothing chosen they look as before.
+- **Home position** in the Vivo editor, **Position** on the Home tab of the photo editor, and **Home screen position** in the animation settings of live wallpapers: zoom and move the wallpaper for the home screen only, and set speed, smoothness and bounce of the movement from the lock screen. Choosing another wallpaper starts centered again. Super wallpapers from Xiaomi have their own camera path and are not affected.
+
 0.4.44-samsung.4: own app ID. **Not yet confirmed on a phone.**
 
 - The app ID is now `org.openalives` instead of `org.aliveclean`, so hooks of the original LSPosed module that are still loaded no longer affect this fork. Version samsung.3 applied on a Galaxy A36 after the module was off and the phone had been restarted.

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.openalives" android:versionCode="63" android:versionName="0.4.44-samsung.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.openalives" android:versionCode="64" android:versionName="0.4.44-samsung.5">
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.SET_WALLPAPER"/>
   <uses-permission android:name="android.permission.AMBIENT_WALLPAPER"/>
@@ -64,6 +64,7 @@
     <activity android:screenOrientation="portrait" android:name="org.aliveclean.NotificationSettingsActivity" android:exported="false"/>
     <activity android:screenOrientation="portrait" android:name="org.aliveclean.MainActivity" android:exported="true" android:theme="@style/Theme.Clean.Editor"/>
     <activity android:screenOrientation="portrait" android:name="org.aliveclean.FrameCropActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
+    <activity android:screenOrientation="portrait" android:name="org.aliveclean.HomePositionActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
     <activity android:screenOrientation="portrait" android:name="org.aliveclean.PhotoCropActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
     <receiver android:name="org.aliveclean.UpdateReceiver" android:exported="false"/>
     <provider android:name="org.aliveclean.SceneProvider" android:authorities="org.openalives.scene" android:exported="true" android:permission="android.permission.STATUS_BAR"/>
