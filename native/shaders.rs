@@ -1564,7 +1564,7 @@ vec2 zoom_point(vec2 uv, vec2 point, float zoom) {
 vec3 increaseSaturation(vec3 base, float strength) {
     float luminance = dot(base, saturationWeighting);
     vec3 greyScaleColor = vec3(luminance);
-    return mix(greyScaleColor, base, 1.0 + strength);
+    return base + (base - greyScaleColor) * strength;
 }
 
 float grid(vec2 uv, float _scale, float thickness) {
@@ -1596,7 +1596,7 @@ void main () {
     transformUV.y = 1.0 - transformUV.y;
     vec3 finalColor = texture(u_photo, transformUV).rgb;
     if (u_decorator_alpha > 0.0001) {
-        finalColor = increaseSaturation(finalColor, u_decorator_alpha * 0.5f);
+        finalColor = increaseSaturation(finalColor, u_decorator_alpha * 0.5);
         vec4 decoratoColor = texture(u_lens_decorator, v_decorato_texCoord);
         finalColor = blendNormal(finalColor, decoratoColor.rgb, decoratoColor.a * u_decorator_alpha);
     }

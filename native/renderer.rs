@@ -156,24 +156,6 @@ impl Scene {
         let matrix=frame.matrix(25);
         let matrix=math::mul(math::translate(0.,1.),math::mul(math::scale(1.,-1.),matrix));
         p.m4("u_texture_matrix",&matrix);p.m4("u_decorator_matrix",&frame.matrix(41));self.quad.draw();
-        #[cfg(target_os="android")]unsafe{use std::sync::atomic::{AtomicU32,Ordering};static N:AtomicU32=AtomicU32::new(0);let n=N.fetch_add(1,Ordering::Relaxed);
-            #[link(name="GLESv3")]extern "C"{fn glGetUniformfv(p:u32,l:i32,v:*mut f32);fn glGetUniformLocation(p:u32,n:*const std::ffi::c_char)->i32;fn glReadPixels(x:i32,y:i32,w:i32,h:i32,f:u32,t:u32,p:*mut c_void);fn glGetError()->u32;fn glGetIntegerv(p:u32,v:*mut i32);}
-            if n==0||n==5||n%60==40&&n<900{
-                let mut s=format!("LENS n={n} err={:x} decor={decor} state={l:?}",glGetError());let id=self.aod_program.id;
-                for u in [&b"u_decorator_alpha\0"[..],b"u_distortion\0",b"u_zoom\0",b"u_lens_scale\0",b"u_ripple_radius\0",b"u_decorator_matrix\0",b"u_texture_matrix\0"]{
-                    let at=glGetUniformLocation(id,u.as_ptr().cast());let mut v=[-7f32;16];if at>=0{glGetUniformfv(id,at,v.as_mut_ptr());}
-                    s+=&format!(" {}@{at}={:?}",String::from_utf8_lossy(&u[..u.len()-1]),&v[..if u.ends_with(b"matrix\0"){16}else{1}]);}
-                let mut px=[0u8;4];let read=|fbo:u32,x:i32,y:i32,px:&mut [u8;4]|{glBindFramebuffer(0x8D40,fbo);glReadPixels(x,y,1,1,0x1908,0x1401,px.as_mut_ptr().cast());};
-                let(x,y)=(self.w/2,(self.h as f32*0.835) as i32);
-                for (name,i) in [("photo",0),("lock",1),("blur",5),("out",2)]{read(self.targets[i].fbo,x,y,&mut px);s+=&format!(" {name}={px:?}");}
-                let mut fbo=0;glGenFramebuffers(1,&mut fbo);glBindFramebuffer(0x8D40,fbo);
-                for (name,tex) in [("decor",decor)]{glFramebufferTexture2D(0x8D40,0x8CE0,0x0DE1,tex,0);for q in [330,600]{glReadPixels(q,q,1,1,0x1908,0x1401,px.as_mut_ptr().cast());s+=&format!(" {name}{q}={px:?}");}}
-                glDeleteFramebuffers(1,&fbo);let mut b=0;glActiveTexture(0x84C1);glGetIntegerv(0x8069,&mut b);let mut sm=0;glGetIntegerv(0x8919,&mut sm);
-                s+=&format!(" bound1={b} sampler1={sm} err={:x}",glGetError());
-                for part in s.as_bytes().chunks(900){crate::gl::log(&String::from_utf8_lossy(part));}
-                self.targets[2].bind();self.aod_program.bind();self.quad.draw();
-            }
-        }
     }
     unsafe fn home_pass(&mut self,frame:&Frame) {
         let effect=self.effect_values(frame,10);

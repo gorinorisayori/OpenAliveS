@@ -9,7 +9,7 @@ from PIL import Image,ImageChops,ImageDraw,ImageStat
 
 OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
 PACKAGE=sys.argv[2] if len(sys.argv)>2 else 'org.openalives'
-shots,problems,balls=[],[],{}
+shots,problems=[],[]
 def adb(*args,binary=False):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=200);return r.stdout if binary else r.stdout.decode('utf-8','replace')
 def shell(command):return adb('shell',command)
@@ -40,7 +40,8 @@ def shading():
     # How much the colors inside the Set Sail glass ball vary.
     image=shots[-1][1];w,h=image.size;ball=image.crop((w*45//100,h*22//100,w*55//100,h*29//100)).resize((8,8))
     stat=ImageStat.Stat(ball);print('DIFF glass ball',shots[-1][0],'mean',[round(v) for v in stat.mean[:3]],'spread',[round(v,1) for v in stat.stddev[:3]],'grid',[p[:3] for p in ball.resize((3,3)).getdata()])
-    return round(max(stat.stddev[:3]),1)
+    flat=max(stat.stddev[:3])<4;harsh=sum(max(p[:3])>253 and min(p[:3])<2 for p in ball.getdata())>32
+    if flat or harsh:problems.append(f'{shots[-1][0]}: the glass ball has '+('one flat color' if flat else 'only extreme colors'))
 def differ(a,b,area,least,what):
     value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'DIFF {what}: {value:.1f}',flush=True)
     if value<least:problems.append(f'no visible change: {what}')
@@ -49,10 +50,6 @@ def start(activity,extra='',wait=12):shell(f'am start -W -n {PACKAGE}/org.alivec
 print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
 # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
 modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
-if 1: # DEBUG
-    start('MainActivity','--ez photo_editor true --ei scene 0',12);shot('dbg-photo');tap('Style');shot('dbg-style');tap('Set Sail',wait=6);shot('dbg-photo-sail');shell('input keyevent BACK');shot('dbg-photo-sail2',3);shading()
-    start('VivoEditorActivity','--ei family 1',20);tap('AOD',wait=3);tap('AOD animation');tap('Set Sail',wait=5);shot('dbg-liquid');shading()
-    print('\n'.join('LOG '+l for l in adb('logcat','-d').splitlines() if 'AliveClean' in l),flush=True);sys.exit(1)
 for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
     shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
     w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
@@ -60,7 +57,7 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
     for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Set Sail','Mountain'):
         tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
-        if effect=='Set Sail':balls[name]=shading()
+        if effect=='Set Sail':shading()
     shell('input keyevent BACK');time.sleep(1);tap('Lock screen',wait=0);shot(name+'-waking',0);differ(plain,shot(name+'-lock',3),middle,0,name+' lock (info)')
     tap('Launcher',wait=3);tap('Special effect');tap('Reeded',wait=7);differ(plain,shot(name+'-launcher'),middle,.5,name+' launcher effect')
     shell('input keyevent BACK');time.sleep(1)
@@ -76,8 +73,7 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
     shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
-start('MainActivity','--ez photo_editor true --ei scene 0',12);shot('photo-set-sail');balls['photo']=shading();print('DIFF glass balls',balls)
-if balls['photo']>6:problems+=[f'the Set Sail glass ball over {n} has one flat color' for n,v in balls.items() if v<6]
+start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
 start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
 slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
 start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
