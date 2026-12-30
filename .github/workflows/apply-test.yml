@@ -75,18 +75,18 @@ jobs:
           bash tests/probe/build.sh "$ANDROID_HOME/platforms/android-35/android.jar" "$RUNNER_TEMP/probe.apk"
           python3 tests/emulator/apply.py "$RUNNER_TEMP/probe.apk" out/probe
       - name: Apply the wallpaper
-        if: always()
+        if: '!cancelled()'
         run: |
           package=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump packagename "$RUNNER_TEMP"/apk/*.apk)
           python3 tests/emulator/apply.py "$RUNNER_TEMP"/apk/*.apk out "$package"
       - name: Mix effects and move the home screen
         # Published builds can be older than this test.
-        if: always() && inputs.artifact != ''
+        if: ${{ !cancelled() && inputs.artifact != '' }}
         run: |
           sudo apt-get install -y -qq python3-pil >/dev/null
           package=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump packagename "$RUNNER_TEMP"/apk/*.apk)
           python3 tests/emulator/mix.py out/mix "$package"
-      - if: always()
+      - if: '!cancelled()'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: apply-${{ matrix.api }}

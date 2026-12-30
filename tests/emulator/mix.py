@@ -51,6 +51,9 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
     for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Mountain',):
         tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
+        if effect=='Set Sail':
+            ball=shots[-1][1].crop((w*45//100,h*22//100,w*55//100,h*29//100)).resize((8,8));spread=max(ImageStat.Stat(ball).stddev);print('DIFF glass ball shading:',round(spread,1))
+            if spread<6:problems.append('the Set Sail glass ball has one flat color')
     shell('input keyevent BACK');time.sleep(1);tap('Lock screen',wait=0);shot(name+'-waking',0);differ(plain,shot(name+'-lock',3),middle,0,name+' lock (info)')
     tap('Launcher',wait=3);tap('Special effect');tap('Reeded',wait=7);differ(plain,shot(name+'-launcher'),middle,.5,name+' launcher effect')
     shell('input keyevent BACK');time.sleep(1)
@@ -68,8 +71,9 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
 start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
 slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
-start('MainActivity','--ei cosmic_variant 301 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
-still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');differ(still,shot('live-zoomed'),b,2,'live wallpaper zoom')
+start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
+start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
+still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');differ(still,shot('live-zoomed'),b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
 
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]

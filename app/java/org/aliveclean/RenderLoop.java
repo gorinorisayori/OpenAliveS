@@ -219,7 +219,9 @@ final class RenderLoop {
                 vivo.transition(mode,false,vivoDarkWallpaper?.76f:1f,vivoAodMask);vivo.visible(renderingVisible());
                 if(options.vivo.mixed())try{
                     // The Vivo frame takes the place of the photo. Full-screen AOD at zero strength leaves it unchanged.
-                    int effect=options.vivo.aodEffect;guard.enter();createPhotoScene(options,effect<0?101:effect,options.vivo.lockEffect,options.vivo.homeEffect);
+                    int effect=options.vivo.aodEffect;guard.enter();
+                    // Only now: textures bound while the Vivo engine starts can be overwritten by it.
+                    loadDecorator();createPhotoScene(options,effect<0?101:effect,options.vivo.lockEffect,options.vivo.homeEffect);
                     if(effect<0)motion.values[SceneMotion.FULL]=motion.values[SceneMotion.FULL+1]=0;
                 }finally{guard.leave();}
                 pacer.reset();return;
@@ -294,8 +296,11 @@ final class RenderLoop {
         window=options.vivo!=null?VivoColorSpace.window(display,configs[0],surface):EGL14.eglCreateWindowSurface(display,configs[0],surface,new int[]{EGL14.EGL_NONE},0);
         if(!EGL14.eglMakeCurrent(display,window,window,egl))throw new IllegalStateException("eglMakeCurrent");
         EGL14.eglSwapInterval(display,1);if(options.cosmic==0&&options.vivo==null)photo=loadPhoto(options.photo,true);
-        try(InputStream in=context.getAssets().open("shader/photo/aod/lensPhoto/lens_decorator.png")){Bitmap b=BitmapFactory.decodeStream(in);if(b==null)throw new IOException("Invalid decorator");decorator=upload(b);b.recycle();}
+        if(options.vivo==null)loadDecorator();
         createScene(options);{if(Diagnostics.TRACE)Log.i("AliveClean","GLES3 scene ready "+w+"x"+h);}
+    }
+    private void loadDecorator()throws IOException{
+        try(InputStream in=context.getAssets().open("shader/photo/aod/lensPhoto/lens_decorator.png")){Bitmap b=BitmapFactory.decodeStream(in);if(b==null)throw new IOException("Invalid decorator");decorator=upload(b);b.recycle();}
     }
     private int loadPhoto(String name,boolean primary){
         File file=new File(context.getFilesDir(),name);Bitmap bitmap=null;
