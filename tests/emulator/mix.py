@@ -73,7 +73,7 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
 start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
 slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
-start('MainActivity','--ei cosmic_variant 201 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
+start('MainActivity','--ei cosmic_variant 301 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
 still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');differ(still,shot('live-zoomed'),b,2,'live wallpaper zoom')
 
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
