@@ -69,7 +69,8 @@ def moves(name,area,least,wait=1.2):
 def differ(a,b,area,least,what):
     value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'DIFF {what}: {value:.1f}',flush=True)
     if value<least:problems.append(f'no visible change: {what}')
-def start(activity,extra='',wait=12):shell(f'am start -W -n {PACKAGE}/org.aliveclean.{activity} {extra}');time.sleep(wait)
+# In a cleared task: an editor that is already open would only come back to the front and ignore the extras.
+def start(activity,extra='',wait=12):shell(f'am start -W -f 0x10008000 -n {PACKAGE}/org.aliveclean.{activity} {extra}');time.sleep(wait)
 
 def unlock():
     shell('wm dismiss-keyguard');time.sleep(2)
