@@ -7,8 +7,8 @@ final class SceneOptions {
     static final String APPLIED="scene", DRAFT="scene.preview";
     final int aod,lock,home,color,cosmic;
     final VivoOptions vivo;
-    final String photo,homePhoto,framePhoto;
-    final boolean followLock,framePair,cosmicKeepLock;
+    final String photo,homePhoto,framePhoto,aodPhoto;
+    final boolean followLock,aodFollowLock,framePair,cosmicKeepLock;
     final boolean cosmicContinuousAod,cosmicContinuousHome,sailContinuousAod;
     /** Chosen colors, kept separately for orbs and bubbles. */
     final int bubbleColor,bubbleBackground,orbColor,orbBackground;
@@ -49,6 +49,9 @@ final class SceneOptions {
         name=prefs.getString("home_photo",photo);
         homePhoto=name!=null&&name.matches("[A-Za-z0-9._-]+")&&!name.equals(".")&&!name.equals("..")?name:photo;
         followLock=prefs.getBoolean("home_follow_lock",true);
+        name=prefs.getString("aod_photo",photo);
+        aodPhoto=name!=null&&name.matches("[A-Za-z0-9._-]+")&&!name.equals(".")&&!name.equals("..")?name:photo;
+        aodFollowLock=prefs.getBoolean("aod_follow_lock",true);
         framePair=prefs.getBoolean("frame_pair",true);
         name=prefs.getString("frame_photo",photo);
         framePhoto=name!=null&&name.matches("[A-Za-z0-9._-]+")&&!name.equals(".")&&!name.equals("..")?name:photo;
@@ -81,6 +84,15 @@ final class SceneOptions {
     boolean sameLiveEffects(SceneOptions o){return liveAod==o.liveAod&&liveLock==o.liveLock&&liveHome==o.liveHome;}
     static boolean supportedCosmic(int c){return c==1||c==3||c==4||(c>=6&&c<=CustomColors.ORB)||(c>=101&&c<=105)||(c>=201&&c<=CustomColors.BUBBLES)||(c>=301&&c<=303)||(c>=401&&c<=403)||(c>=501&&c<=503);}
     boolean pairedFrame(){return aod==1&&framePair;}
+    /** Whether the home screen shows a photo of its own. */
+    boolean ownHomePhoto(){return !followLock&&!homePhoto.equals(photo);}
+    /** Names the screens that show the photo chosen for the lock screen. */
+    String lockPhotoLabel(){
+        boolean home=!ownHomePhoto(),aod=!pairedFrame()&&!ownAodPhoto();
+        return aod?home?"Wallpaper":"AOD & lock photo":home?"Lock & home photo":"Lock photo";
+    }
+    /** Whether AOD shows a photo of its own. A framed photo is one already and is chosen separately. */
+    boolean ownAodPhoto(){return !pairedFrame()&&!aodFollowLock&&!aodPhoto.equals(photo);}
 
     boolean save(SharedPreferences target) {
         return writePose(target.edit(),homePose).putString("vivo",vivo==null?"":vivo.json()).putInt("aod",aod).putInt("cosmic",cosmic).putInt("lock",lock)
@@ -95,6 +107,7 @@ final class SceneOptions {
             .putBoolean("sail_continuous_aod",sailContinuousAod)
             .putInt("home",home).putInt("color",color).putString("photo",photo)
             .putString("home_photo",homePhoto).putBoolean("home_follow_lock",followLock)
+            .putString("aod_photo",aodPhoto).putBoolean("aod_follow_lock",aodFollowLock)
             .putBoolean("frame_pair",framePair).putString("frame_photo",framePhoto)
             .putFloat("frame_x",frameX).putFloat("frame_y",frameY).putFloat("frame_size",frameSize).putFloat("frame_angle",frameAngle).commit();
     }

@@ -17,7 +17,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     private int mode=1;
     private boolean importing;
     private ApplyCheck applyCheck;
-    private int importTarget; // 0 shared/lock photo, 1 independent home, 2 frame photo.
+    private int importTarget; // 0 shared/lock photo, 1 independent home, 2 frame photo, 3 independent AOD.
     private Surface previewSurface;
 
     @Override public void onCreate(Bundle state) {
@@ -48,7 +48,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 @Override public void photo(){choosePhoto();}
                 @Override public void crop(){openFrameCrop(new SceneOptions(draft).framePhoto,false);}
                 @Override public void example(){loadPhotoExample();}
-                @Override public void follow(){draft.edit().putBoolean("home_follow_lock",true).apply();showScene();}
+                @Override public void follow(){draft.edit().putBoolean(mode==0?"aod_follow_lock":"home_follow_lock",true).apply();showScene();}
                 @Override public void apply(){applyDraft();}
                 @Override public void keepLock(boolean value){draft.edit().putBoolean("cosmic_keep_lock",value).apply();showScene();}
                 @Override public void continuous(String key,boolean value){draft.edit().putBoolean(key,value).apply();showScene();}
@@ -73,8 +73,8 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     }
     private void choosePhoto(){
         SceneOptions chosen=new SceneOptions(draft);
-        importTarget=chosen.pairedFrame()?(mode==0?2:0):(mode==2?1:0);
-        String title=chosen.pairedFrame()?(mode==0?"Frame photo":"Lock & home photo"):mode==2?"Home photo":"Photo";
+        importTarget=mode==0?(chosen.pairedFrame()?2:3):mode==2?1:0;
+        String title=mode==0?(chosen.pairedFrame()?"Frame photo":"AOD photo"):mode==2?"Home photo":chosen.lockPhotoLabel();
         if(chosen.cosmic!=0){startActivity(new Intent(this,DynamicLibraryActivity.class));return;}
         editor.dialogs.choices(title,new String[]{"Meizu static wallpapers","Choose a photo"},(dialog,which)->{
                 if(which==0)WallpaperLibrary.show(this,editor.dialogs,asset->importImage(()->getAssets().open(asset)));
@@ -121,8 +121,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
         if(request==31){
             if(result==RESULT_OK&&data!=null){String name=data.getStringExtra("photo");
                 if(name!=null&&name.matches("crop-[A-Za-z0-9._-]+")&&new File(getFilesDir(),name).isFile()){
-                    SharedPreferences.Editor edit=SceneOptions.resetPosition(draft.edit()).putInt("cosmic",0).putString(importTarget==1?"home_photo":"photo",name);
-                    if(importTarget==1)edit.putBoolean("home_follow_lock",false);edit.apply();
+                    setPhoto(importTarget,name);
                 }
             }
             showScene();return;
@@ -184,9 +183,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                     // Immutable image + one preference transaction keeps the active wallpaper intact.
                     if(target==2){importBusy(false);openFrameCrop(completed.getName(),true);return;}
                     if(cropPhoto){importBusy(false);startActivityForResult(new Intent(this,PhotoCropActivity.class).putExtra("photo",completed.getName()),31);return;}
-                    SharedPreferences.Editor edit=SceneOptions.resetPosition(draft.edit()).putInt("cosmic",0).putString(target==1?"home_photo":"photo",completed.getName());
-                    if(target==1)edit.putBoolean("home_follow_lock",false);
-                    edit.apply();importBusy(false);showScene();
+                    setPhoto(target,completed.getName());importBusy(false);showScene();
                 });
             }catch(Exception e){
                 if(image!=null)image.delete();
@@ -195,6 +192,12 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
         },"PhotoImport").start();
     }
 
+    private void setPhoto(int target,String name){
+        SharedPreferences.Editor edit=draft.edit().putInt("cosmic",0).putString(target==3?"aod_photo":target==1?"home_photo":"photo",name);
+        if(target==3)edit.putBoolean("aod_follow_lock",false);else SceneOptions.resetPosition(edit);
+        if(target==1)edit.putBoolean("home_follow_lock",false);
+        edit.apply();
+    }
     private void openFrameCrop(String name,boolean newPhoto){
         if(!new File(getFilesDir(),name).isFile()){toast("Choose a frame photo first");return;}
         startActivityForResult(new Intent(this,FrameCropActivity.class).putExtra("photo",name).putExtra("new_photo",newPhoto),30);
@@ -208,7 +211,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 final File selectedFrame=frame,selectedBackground=background;
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed()){selectedFrame.delete();selectedBackground.delete();return;}
-                    draft.edit().putInt("aod",1).putBoolean("frame_pair",true).putString("frame_photo",selectedFrame.getName())
+                    draft.edit().putInt("aod",1).putBoolean("frame_pair",true).putBoolean("home_follow_lock",true).putString("frame_photo",selectedFrame.getName())
                         .putInt("cosmic",0).putString("photo",selectedBackground.getName()).putFloat("frame_x",.5f).putFloat("frame_y",.5f)
                         .putFloat("frame_size",1).putFloat("frame_angle",0).apply();
                     importBusy(false);showScene();toast("Example loaded; you can replace both photos");

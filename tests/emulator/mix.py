@@ -83,6 +83,26 @@ def pin(home):
         if showing():problems.append('the PIN did not unlock')
         elif close>4:problems.append('not the home scene after the PIN')
     print(shell('locksettings clear --old 1234'));shell('input keyevent HOME')
+def alike(a,b,area,what):
+    value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'SAME {what}: {value:.1f}',flush=True)
+    if value>4:problems.append(f'changed: {what}')
+def pick(number):tap('Meizu static wallpapers',wait=5);tap(f'Meizu wallpaper {number}( . dark)?',wait=8)
+def stages():
+    # AOD, lock screen and home screen, each with a photo of its own; first in the editor, then applied.
+    start('MainActivity','--ez photo_editor true --ei scene 1',12);w,h=(lock:=shot('own-lock-before')).size;middle=(w//4,h//3,w*3//4,h*3//5);ball=(w*2//5,h//5,w*3//5,h*3//10)
+    tap('AOD',wait=5);shared=shot('own-aod-shared');tap('Style');shot('own-aod-choices');tap('AOD photo',wait=3);pick(3);aod=shot('own-aod',5);differ(shared,aod,ball,3,'AOD photo of its own')
+    tap('Lock screen|Lock',wait=0);shot('own-waking',0);alike(lock,shot('own-lock',4),middle,'lock photo after choosing an AOD photo')
+    tap('Launcher',wait=5);tap('Wallpaper',wait=3);pick(9);home=shot('own-home',3);differ(lock,home,middle,3,'home photo of its own')
+    tap('Lock screen|Lock',wait=5);alike(lock,shot('own-lock-again'),middle,'lock photo after choosing a home photo')
+    tap('AOD',wait=6);alike(aod,shot('own-aod-again'),ball,'AOD photo after choosing a home photo')
+    tap('Launcher',wait=5);tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
+    shell('input keyevent HOME');applied=shot('own-phone-home',5);shell('input keyevent SLEEP');time.sleep(10);shell('input keyevent WAKEUP');shot('own-phone-waking',0);locked=shot('own-phone-lock',4)
+    differ(applied,locked,middle,3,'applied lock and home photos');shell('wm dismiss-keyguard');alike(applied,shot('own-phone-home-again',5),middle,'applied home photo after unlocking')
+    # Leave Light has a framed photo; lock and home keep theirs. Then AOD goes back to the lock screen photo.
+    start('MainActivity','--ez photo_editor true --ei scene 0',12);tap('Style');tap('Leave Light',wait=7);shot('own-leave-light');shell('input keyevent BACK');time.sleep(1)
+    tap('Lock screen|Lock',wait=6);alike(lock,shot('own-leave-light-lock'),middle,'lock photo with Leave Light')
+    tap('Launcher',wait=0);shot('own-leave-light-fading',0);alike(home,shot('own-leave-light-home',4),middle,'home photo with Leave Light')
+    tap('AOD',wait=5);tap('Style');tap('Set Sail',wait=6);tap('Same as lock',wait=6);differ(aod,shot('own-aod-same'),ball,3,'AOD back to the lock photo');shell('input keyevent BACK')
 def run():
     global modern
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
@@ -119,6 +139,7 @@ def run():
     start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
     start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
     slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
+    stages()
     start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
     start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
     still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');zoomed=shot('live-zoomed')

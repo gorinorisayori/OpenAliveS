@@ -46,7 +46,7 @@ final class RenderLoop {
     private boolean framePosted;
     private long frameTime;
     private int photo,decorator,width,height,mode=1;
-    private final int[] auxiliary=new int[6];
+    private final int[] auxiliary=new int[7];
     private int homeWidth,homeHeight;
     private float aspect=1;
     private boolean visible=true;
@@ -261,6 +261,7 @@ final class RenderLoop {
     }
     private void createPhotoScene(SceneOptions options,int aod,int lock,int home)throws IOException{
         boolean ownPhotos=options.vivo==null&&options.cosmic==0,paired=ownPhotos&&options.pairedFrame();
+        boolean ownHome=ownPhotos&&options.ownHomePhoto()&&new File(context.getFilesDir(),options.homePhoto).isFile();
         if(!ownPhotos)sailContinuousAod=aod==0&&(options.vivo!=null?options.sailContinuousAod:cosmic instanceof StereoRenderer?options.stereoAodAnimation:options.cosmicContinuousAod);
         scene=NativeScene.create(width,height,mode,aod,lock,home);
         if(scene==0)throw new IllegalStateException("Native scene creation failed; see shader log");
@@ -268,7 +269,7 @@ final class RenderLoop {
         textureMotion=new TextureMotion(width,height,mode,lock,home);
         if(PhotoStyle.supported(aod)){
             PhotoStyle style=PhotoStyle.get(aod);
-            frameMotion=new FrameMotion(width,height,mode,paired,style);
+            frameMotion=new FrameMotion(width,height,mode,paired,ownHome,style);
             if(paired){
                 auxiliary[5]=loadPhoto(options.framePhoto,false);
                 NativeScene.texture(scene,5,auxiliary[5],homeWidth,homeHeight);
@@ -287,7 +288,11 @@ final class RenderLoop {
         applyAodRegion();
         choreographer=Choreographer.getInstance();pacer.reset();
         NativeScene.tint(scene,options.color);
-        if(ownPhotos&&!paired&&!options.followLock&&!options.homePhoto.equals(options.photo)&&new File(context.getFilesDir(),options.homePhoto).isFile()){
+        if(ownPhotos&&options.ownAodPhoto()&&new File(context.getFilesDir(),options.aodPhoto).isFile()){
+            auxiliary[6]=loadPhoto(options.aodPhoto,false);NativeScene.texture(scene,6,auxiliary[6],homeWidth,homeHeight);
+        }
+        // Last, because the home photo's size is needed again when it moves.
+        if(ownHome){
             auxiliary[4]=loadPhoto(options.homePhoto,false);NativeScene.texture(scene,4,auxiliary[4],homeWidth,homeHeight);
         }
         if(lock==3||home==9){loadAuxiliary(1,"shader/photo/lock/groundGlass/gray.png",false);loadAuxiliary(2,"shader/photo/lock/groundGlass/mask.png",true);}

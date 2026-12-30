@@ -249,11 +249,11 @@ final class OfficialEditor implements AutoCloseable {
         apply.setEnabled(!busy);
         for(View bar:bars)setEnabled(bar,!busy);
         clock.scene((live?chosen.liveAod:chosen.aod)==1&&mode==0);
-        ui.find(bars[2],"btn_following_lockscreen").setVisibility(chosen.pairedFrame()||chosen.cosmic!=0?View.GONE:View.VISIBLE);
+        ui.find(bars[2],"btn_following_lockscreen").setVisibility(chosen.cosmic!=0?View.GONE:View.VISIBLE);
         ImageView following=(ImageView)ui.find(bars[2],"iv_following_lockscreen");
         following.setImageDrawable(ui.getDrawable(ui.id("drawable","ic_wallpaper_picker")));following.setSelected(chosen.followLock);
         // Keep the official photo button but make the shared-photo destination explicit.
-        ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(chosen.pairedFrame()?"Lock & home photo":"Wallpaper");
+        ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(live?"Wallpaper":chosen.lockPhotoLabel());
         if(visiblePanel!=null)visiblePanel.refresh();
         fit();
     }
@@ -343,7 +343,10 @@ final class OfficialEditor implements AutoCloseable {
                     choices.add(new Choice(-10,"Frame photo","ic_wallpaper_picker"));
                     choices.add(new Choice(-11,"Framing","ic_wallpaper_texture_btn_icon"));
                     choices.add(new Choice(-12,"Sakura example","alive_photo_wallpaper_aod_leave_light.png"));
-                }else choices.add(new Choice(-10,"Change photo","ic_wallpaper_picker"));
+                }else{
+                    choices.add(new Choice(-10,"AOD photo","ic_wallpaper_picker"));
+                    choices.add(new Choice(-13,"Same as lock","ic_wallpaper_picker"));
+                }
                 choices.add(new Choice(0,"Set Sail","alive_photo_wallpaper_aod_set_sail.png"));
                 choices.add(new Choice(1,"Leave Light","alive_photo_wallpaper_aod_leave_light.png"));
                 choices.add(new Choice(2,"Moon & Star","alive_photo_wallpaper_aod_moon_and_star.png"));
@@ -386,11 +389,11 @@ final class OfficialEditor implements AutoCloseable {
             Choice choice=panel.choices.get(position);View view=cell.itemView;
             boolean live=options.cosmic!=0;
             int selected=panel.aod?live?options.liveAod:options.aod:mode==1?live?options.liveLock:options.lock:live?options.liveHome:options.home;
-            view.setSelected(choice.value>=-1&&choice.value==selected);
+            view.setSelected(choice.value>=-1?choice.value==selected:choice.value==(options.ownAodPhoto()?-10:-13));
             view.setEnabled(!busy);view.setAlpha(busy?.5f:1);view.setFocusable(true);
             view.setContentDescription(choice.title+(view.isSelected()?", selected":""));
             TextView label=(TextView)ui.find(view,"tv_label");label.setText(choice.title);label.setTextColor(-1);
-            if(panel.aod)ui.find(view,"iv_arrow_right").setVisibility(choice.value<-1?View.VISIBLE:View.GONE);
+            if(panel.aod)ui.find(view,"iv_arrow_right").setVisibility(choice.value<-1&&choice.value!=-13?View.VISIBLE:View.GONE);
             ImageView image=(ImageView)ui.find(view,"iv_preview");
             if(choice.image.endsWith(".png")){
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setImageDrawable(thumbnail(choice.image));
@@ -402,6 +405,7 @@ final class OfficialEditor implements AutoCloseable {
                 if(choice.value==-10){closePanel();actions.photo();}
                 else if(choice.value==-11){closePanel();actions.crop();}
                 else if(choice.value==-12)actions.example();
+                else if(choice.value==-13)actions.follow();
                 else actions.choose((options.cosmic!=0?"live_":"")+(panel.aod?"aod":mode==1?"lock":"home"),choice.value);
             });
         }

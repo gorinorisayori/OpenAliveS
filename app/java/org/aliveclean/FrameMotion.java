@@ -16,6 +16,10 @@ final class FrameMotion {
     private final float aspect;
     private final int width,height;
     private final boolean paired;
+    /** A framed photo over different lock and home photos: both share the frame's motion, and this share fades between them. */
+    private final boolean split;
+    private float homeShare;
+    private ValueAnimator shareAnimation;
     private int mode;
     private AnimatorSet animation;
     private ObjectAnimator positionX,positionY;
@@ -28,7 +32,8 @@ final class FrameMotion {
     private static final FloatProperty<FrameMotion>[] PROPERTIES=properties();
     FrameMotion(int width,int height,int scene){this(width,height,scene,false);}
     FrameMotion(int width,int height,int scene,boolean paired){this(width,height,scene,paired,PhotoStyle.get(1));}
-    FrameMotion(int width,int height,int scene,boolean paired,PhotoStyle style){this.width=width;this.height=height;this.paired=paired&&style.id==1;this.style=style;aspect=(float)height/width;mode=scene;System.arraycopy(state(scene),0,values,0,8);ratios[scene]=1;}
+    FrameMotion(int width,int height,int scene,boolean paired,PhotoStyle style){this(width,height,scene,paired,false,style);}
+    FrameMotion(int width,int height,int scene,boolean paired,boolean ownHome,PhotoStyle style){this.split=paired&&ownHome&&style.id==1;homeShare=scene==2?1:0;this.width=width;this.height=height;this.paired=paired&&style.id==1;this.style=style;aspect=(float)height/width;mode=scene;System.arraycopy(state(scene),0,values,0,8);ratios[scene]=1;}
     private float[] state(int scene){return scene==0?new float[]{style.blur,style.rotation,style.scale,style.content,anchorX,anchorY,0,1}:new float[]{0,0,2.35f,aspect/2.35f,0,0,style.endMicros,scene==1&&!paired?1:0};}
     @SuppressWarnings("unchecked") private static FloatProperty<FrameMotion>[] properties(){
         FloatProperty<FrameMotion>[] result=new FloatProperty[8];
@@ -57,16 +62,24 @@ final class FrameMotion {
     }
     void change(int next,SceneMotion common){
         if(next==mode)return;
+        if(split&&next!=0)share(next==2?1:0,mode==0&&!opening()?0:common.blendDuration(SceneMotion.transition(next==2?1:2,next)));
         // A paired photo has the same full-screen endpoint on lock and home.
         // Fingerprint KEYGUARD -> UNLOCK must not restart an in-flight expansion.
         if(paired&&mode!=0&&next!=0){mode=next;return;}
-        boolean interrupted=active();int previous=mode;
+        boolean interrupted=opening();int previous=mode;
         AnimatorSet a=prepare(next,common.blendDuration(SceneMotion.transition(mode,next)));
         if(previous==0&&!interrupted)a.setStartDelay(150);a.start();
     }
-    void finish(){if(animation!=null)animation.end();}
-    void pause(boolean paused){if(animation!=null){if(paused)animation.pause();else animation.resume();}}
-    boolean active(){return animation!=null&&animation.isStarted();}
+    private void share(float target,long duration){
+        if(shareAnimation!=null)shareAnimation.cancel();shareAnimation=null;
+        if(duration<=0){homeShare=target;return;}
+        shareAnimation=ValueAnimator.ofFloat(homeShare,target);shareAnimation.setDuration(duration);shareAnimation.setInterpolator(LINEAR);
+        shareAnimation.addUpdateListener(a->homeShare=(float)a.getAnimatedValue());shareAnimation.start();
+    }
+    void finish(){if(animation!=null)animation.end();if(shareAnimation!=null)shareAnimation.end();}
+    void pause(boolean paused){if(animation!=null){if(paused)animation.pause();else animation.resume();}if(shareAnimation!=null){if(paused)shareAnimation.pause();else shareAnimation.resume();}}
+    private boolean opening(){return animation!=null&&animation.isStarted();}
+    boolean active(){return opening()||shareAnimation!=null&&shareAnimation.isStarted();}
     boolean expanded(){
         // The frame's final mask already covers the screen once its geometry
         // has opened. The composition ratio can keep running for a longer
@@ -85,13 +98,14 @@ final class FrameMotion {
         if(positionX!=null){positionX.setFloatValues(positionStartX,x);if(animation.getCurrentPlayTime()>=positionX.getTotalDuration())values[4]=x;}
         if(positionY!=null){positionY.setFloatValues(positionStartY,y);if(animation.getCurrentPlayTime()>=positionY.getTotalDuration())values[5]=y;}
     }
-    void close(){if(animation!=null)animation.cancel();}
+    void close(){if(animation!=null)animation.cancel();if(shareAnimation!=null)shareAnimation.cancel();}
     void ratios(SceneMotion common){
         System.arraycopy(ratios,0,common.values,0,3);
         // The official chromakey shader explicitly provides this branch to avoid
         // a full-screen ghost when a third state interrupts an AOD transition.
         common.values[58]=0;
-        if(paired&&mode!=0){common.values[mode]=ratios[1]+ratios[2];common.values[mode==1?2:1]=0;}
+        if(split){float open=ratios[1]+ratios[2];common.values[1]=open*(1-homeShare);common.values[2]=open*homeShare;}
+        else if(paired&&mode!=0){common.values[mode]=ratios[1]+ratios[2];common.values[mode==1?2:1]=0;}
     }
     ByteBuffer packet(){
         // Official model T(x*w,-y*h) S(scale) R(angle). The original square mesh

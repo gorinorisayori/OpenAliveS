@@ -14,6 +14,9 @@ impl Frame {
 
 const COPY_V: &str = "#version 300 es\nin vec3 a_position;in vec2 a_texCoord0;out vec2 uv;uniform vec2 crop;uniform float flip;void main(){gl_Position=vec4(a_position,1.);uv=(a_texCoord0-.5)*crop+.5;uv.y=mix(uv.y,1.-uv.y,flip);}";
 const COPY_F: &str = "#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D photo;out vec4 color;void main(){color=texture(photo,uv);}";
+// A second picture over the first one, which is cropped like in COPY_V.
+const MIX_V: &str = "#version 300 es\nin vec3 a_position;in vec2 a_texCoord0;out vec2 uv;out vec2 screen;uniform vec2 crop;uniform float flip;void main(){gl_Position=vec4(a_position,1.);screen=a_texCoord0;uv=(a_texCoord0-.5)*crop+.5;uv.y=mix(uv.y,1.-uv.y,flip);}";
+const MIX_F: &str = "#version 300 es\nprecision highp float;in vec2 uv;in vec2 screen;uniform sampler2D photo;uniform sampler2D over;uniform float share;out vec4 color;void main(){color=mix(texture(photo,uv),texture(over,screen),share);}";
 
 unsafe fn program(base: &str) -> Result<Program, String> {
     let v = format!("shader/{base}_vertex.glsl");
@@ -27,9 +30,9 @@ unsafe fn program(base: &str) -> Result<Program, String> {
 struct Image { id:u32, width:i32, height:i32 }
 
 struct Scene {
-    quad:Quad, copy:Program, lock_program:Program, aod_program:Program,
+    quad:Quad, copy:Program, mix:Program, lock_program:Program, aod_program:Program,
     home_program:Program, home_effect_program:Program, blend:Program, down:Program, gaussian:Program, up:Program,
-    targets:Vec<Target>, images:[Image;6], color:[f32;3], frame:Option<[f32;36]>, effects:Option<[f32;20]>, frame_crop:[f32;4],
+    targets:Vec<Target>, images:[Image;7], color:[f32;3], frame:Option<[f32;36]>, effects:Option<[f32;20]>, frame_crop:[f32;4],
     w:i32, h:i32, aod:i32, lock:i32, home:i32,
 }
 
@@ -70,16 +73,35 @@ impl Scene {
             _=>"photo/launcher/original/original",
         };
         Ok(Self {
-            quad:Quad::new(),copy:Program::new(COPY_V,COPY_F)?,lock_program:program(lock_path)?,
+            quad:Quad::new(),copy:Program::new(COPY_V,COPY_F)?,mix:Program::new(MIX_V,MIX_F)?,lock_program:program(lock_path)?,
             aod_program,home_program:program(home_path)?,home_effect_program:program(home_effect_path)?,blend:program(blend_path)?,
             down:program("blur/down_sample")?,gaussian:program("blur/gaussian")?,up:program("blur/up_sample")?,
-            targets,images:[Image::default();6],color:[0.15,0.27,0.32],frame:None,effects:None,frame_crop:[0.5,0.5,1.,0.],w,h,aod,lock,home,
+            targets,images:[Image::default();7],color:[0.15,0.27,0.32],frame:None,effects:None,frame_crop:[0.5,0.5,1.,0.],w,h,aod,lock,home,
         })
+    }
+    fn crop(&self,aspect:f32)->[f32;2] {
+        let screen=self.w as f32/self.h as f32;
+        if aspect>screen{[screen/aspect,1.]}else{[1.,aspect/screen]}
+    }
+    /// Target 6, made on first use: a picture with some share of a finished target over it.
+    fn mixed(&mut self,input:u32,crop:[f32;2],flip:bool,over:usize,share:f32)->u32 {
+        if self.targets.len()<7 {
+            match unsafe{Target::new(self.w,self.h)}{Ok(t)=>self.targets.push(t),Err(e)=>{log(&e);return self.targets[over].texture;}}
+        }
+        self.targets[6].bind();self.mix.bind();self.mix.texture("photo",0,input);self.mix.texture("over",1,self.targets[over].texture);
+        self.mix.v2("crop",crop[0],crop[1]);self.mix.f("flip",if flip{1.}else{0.});self.mix.f("share",share);self.quad.draw();
+        self.targets[6].texture
+    }
+    /// What AOD shows: the lock screen, or its own photo that fades to the lock screen while AOD opens.
+    fn aod_source(&mut self,frame:&Frame)->u32 {
+        let image=self.images[6];if image.id==0{return self.targets[1].texture;}
+        let [aod,lock,_]=frame.ratio();
+        let crop=self.crop(image.width as f32/image.height as f32);
+        self.mixed(image.id,crop,true,1,if lock>0.{lock/(aod+lock)}else{0.})
     }
     fn copy(&mut self,input:u32,target:usize,aspect:f32,flip:bool) {
         self.targets[target].bind();self.copy.bind();self.copy.texture("photo",0,input);
-        let screen=self.w as f32/self.h as f32;
-        let crop=if aspect>screen{[screen/aspect,1.]}else{[1.,aspect/screen]};
+        let crop=self.crop(aspect);
         self.copy.v2("crop",crop[0],crop[1]);self.copy.f("flip",if flip{1.}else{0.});self.quad.draw();
     }
     fn blurred(&mut self,input:u32,radius:f32,limit:f32)->u32 {
@@ -117,12 +139,15 @@ impl Scene {
         if self.aod<0 {self.targets[2].bind();return;}
         if (1..=5).contains(&self.aod) {
             let Some(f)=self.frame else{self.targets[2].bind();return;};
-            let source=self.blurred(self.targets[1].texture,f[33],12.);
+            let source=self.aod_source(frame);let source=self.blurred(source,f[33],12.);
+            // Paired photos expand into the current screen's texture selection.
+            let [_,lock,home]=frame.ratio();
+            let endpoint=if self.aod!=1||self.images[5].id==0||lock<=0.{self.targets[3].texture}
+                else if home<=0.{self.targets[1].texture}
+                else{let base=self.targets[3].texture;self.mixed(base,[1.,1.],false,1,lock/(lock+home))};
             self.targets[2].bind();let p=&mut self.aod_program;p.bind();
             p.texture("u_photo",0,source);
-            // Paired photos expand into the current screen's texture selection.
-            let endpoint=if self.aod==1&&self.images[5].id!=0&&frame.ratio()[1]>0.{1}else{3};
-            p.texture("u_launcher_effect",1,self.targets[endpoint].texture);
+            p.texture("u_launcher_effect",1,endpoint);
             let image=self.images[5];p.i("u_pair",if self.aod==1&&image.id!=0{1}else{0});
             if image.id!=0{
                 p.texture("u_frame_photo",3,image.id);
@@ -143,11 +168,12 @@ impl Scene {
             p.m4("u_video_transform",&math::ID);self.quad.draw();return;
         }
         if self.aod==101 {
-            self.targets[2].bind();let p=&mut self.aod_program;p.bind();p.texture("u_lockTex",0,self.targets[1].texture);
+            let source=self.aod_source(frame);
+            self.targets[2].bind();let p=&mut self.aod_program;p.bind();p.texture("u_lockTex",0,source);
             p.texture("u_grayTex1",1,self.images[3].id);p.f("u_alpha1",frame.0[21]);self.quad.draw();return;
         }
         let l=frame.lens();
-        let source=self.blurred(self.targets[1].texture,l[0],12.);
+        let source=self.aod_source(frame);let source=self.blurred(source,l[0],12.);
         self.targets[2].bind();let p=&mut self.aod_program;p.bind();p.texture("u_photo",0,source);p.texture("u_lens_decorator",1,decor);
         p.f("u_lens_scale",l[1]);p.f("u_zoom",1./(l[1].min(0.5)*4.));p.f("u_aspect_ratio",self.h as f32/self.w as f32);p.f("u_aspect_ratio_reciprocal",self.w as f32/self.h as f32);
         p.f("u_distortion",l[2]/l[1]);p.f("u_decorator_alpha",l[3]);p.v3("u_translation",[l[5],l[6],0.]);p.f("u_dark_strength",0.);
@@ -188,7 +214,7 @@ impl Scene {
         if lock_visible{self.lock_pass(frame);}
         if !(1..=5).contains(&self.aod)&&aod_visible{self.aod_pass(frame,decor);}
         if home_visible||(1..=5).contains(&self.aod)&&aod_visible{
-            let home=if (1..=5).contains(&self.aod)&&self.images[5].id!=0{Image::default()}else{self.images[4]};
+            let home=self.images[4];
             if home.id!=0{self.copy(home.id,0,home.width as f32/home.height as f32,true);}
             self.home_pass(frame);
         }
@@ -208,7 +234,7 @@ pub unsafe extern "system" fn Java_org_aliveclean_NativeScene_create(_: *mut c_v
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_aliveclean_NativeScene_texture(_: *mut c_void,_:*mut c_void,handle:i64,slot:i32,id:i32,w:i32,h:i32) {
-    if handle!=0 && (0..6).contains(&slot) && id>0 && w>0 && h>0 {(*(handle as *mut Scene)).images[slot as usize]=Image{id:id as u32,width:w,height:h};}
+    if handle!=0 && (0..7).contains(&slot) && id>0 && w>0 && h>0 {(*(handle as *mut Scene)).images[slot as usize]=Image{id:id as u32,width:w,height:h};}
 }
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_aliveclean_NativeScene_frameCrop(_: *mut c_void,_:*mut c_void,handle:i64,x:f32,y:f32,size:f32,angle:f32) {

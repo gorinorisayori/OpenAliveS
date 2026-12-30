@@ -1,4 +1,11 @@
-0.4.44-samsung.6: all three tabs and own colors for the Meizu live wallpapers. **Checked on an emulator only, which cannot draw the orb, Phoenix and bubble wallpapers.**
+0.4.44-samsung.7: a photo of its own for AOD, lock screen and home screen.
+
+- In the photo editor, **AOD** > **Style** now has **AOD photo**, for a photo that only AOD shows, and **Same as lock**. The home screen already had its own photo under **Launcher**. So all three can be different, or share the lock screen's photo. When waking, the AOD photo fades to the lock screen's while the animation opens.
+- Leave Light, which already has a separate framed photo, now also allows different photos for lock and home. If you had chosen a home photo with another AOD style, it now appears with Leave Light too; tap **Follow Lockscreen** under **Launcher** to go back to the lock screen's photo.
+- Nothing changes until you choose a separate photo. Live wallpapers still use one wallpaper for all three.
+- The owner of the Galaxy A36 confirmed that fingerprint unlock, liquid on the lock screen and the custom colors of samsung.6 work.
+
+0.4.44-samsung.6: all three tabs and own colors for the Meizu live wallpapers.
 
 - The Meizu live wallpapers now have their own choices under **AOD**, **Lock screen** and **Launcher**: AOD animation, lock screen texture and launcher effect, with **Position** next to it. The wallpaper keeps moving underneath. With nothing chosen they look as before.
 - **Colors** also works on the original orb and bubble wallpapers, such as Nebula Green. Each keeps its own layout; **Use my own colors** switches back to the original colors.
