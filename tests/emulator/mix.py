@@ -9,7 +9,7 @@ from PIL import Image,ImageChops,ImageDraw,ImageStat
 
 OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
 PACKAGE=sys.argv[2] if len(sys.argv)>2 else 'org.openalives'
-shots,problems=[],[]
+shots,problems,balls=[],[],{}
 def adb(*args,binary=False):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=200);return r.stdout if binary else r.stdout.decode('utf-8','replace')
 def shell(command):return adb('shell',command)
@@ -36,6 +36,11 @@ def slide(name,share):
     b=find(name,-1)
     if not b:problems.append('no slider '+name);return
     y=(b[1]+b[3])//2;shell(f'input swipe {b[0]+60} {y} {int(b[0]+60+(b[2]-b[0]-120)*share)} {y} 400');time.sleep(1)
+def shading():
+    # How much the colors inside the Set Sail glass ball vary.
+    image=shots[-1][1];w,h=image.size;ball=image.crop((w*45//100,h*22//100,w*55//100,h*29//100)).resize((8,8))
+    stat=ImageStat.Stat(ball);print('DIFF glass ball',shots[-1][0],'mean',[round(v) for v in stat.mean[:3]],'spread',[round(v,1) for v in stat.stddev[:3]],'grid',[p[:3] for p in ball.resize((3,3)).getdata()])
+    return round(max(stat.stddev[:3]),1)
 def differ(a,b,area,least,what):
     value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'DIFF {what}: {value:.1f}',flush=True)
     if value<least:problems.append(f'no visible change: {what}')
@@ -49,11 +54,9 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
     if len(set(plain.crop(middle).resize((16,16)).getdata()))<8:problems.append(name+' shows no picture')
     tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
-    for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Mountain',):
+    for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Set Sail','Mountain'):
         tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
-        if effect=='Set Sail':
-            ball=shots[-1][1].crop((w*45//100,h*22//100,w*55//100,h*29//100)).resize((8,8));spread=max(ImageStat.Stat(ball).stddev);print('DIFF glass ball shading:',round(spread,1))
-            if spread<6:problems.append('the Set Sail glass ball has one flat color')
+        if effect=='Set Sail':balls[name]=shading()
     shell('input keyevent BACK');time.sleep(1);tap('Lock screen',wait=0);shot(name+'-waking',0);differ(plain,shot(name+'-lock',3),middle,0,name+' lock (info)')
     tap('Launcher',wait=3);tap('Special effect');tap('Reeded',wait=7);differ(plain,shot(name+'-launcher'),middle,.5,name+' launcher effect')
     shell('input keyevent BACK');time.sleep(1)
@@ -69,11 +72,15 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
     shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
+start('MainActivity','--ez photo_editor true --ei scene 0',12);shot('photo-set-sail');balls['photo']=shading();print('DIFF glass balls',balls)
+if balls['photo']>6:problems+=[f'the Set Sail glass ball over {n} has one flat color' for n,v in balls.items() if v<6]
 start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
 slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
 start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
 start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
-still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');differ(still,shot('live-zoomed'),b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
+still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');zoomed=shot('live-zoomed')
+if len(set(zoomed.crop(b).resize((16,16)).getdata()))<8:problems.append('the zoomed live wallpaper is blank')
+differ(still,zoomed,b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
 
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]

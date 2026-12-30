@@ -333,7 +333,13 @@ final class RenderLoop {
                 boolean ownsTiming=cosmic instanceof FlymeVideoRenderer||cosmic instanceof StereoRenderer;
                 boolean moving=pose.active()||cosmic.motion().active()||(!ownsTiming&&(continuous||time<cosmicUntil));
                 if(pacer.due(time)||!moving){
-                    cosmic.render();if(moved)presentMoved();
+                    if(moved)try{
+                        shown=pose.rect((float)width/height,width,height);
+                        // Created inside the guard: its set-up changes bindings the renderer may rely on.
+                        guard.enter();WallpaperStage layer=stage();guard.leave();
+                        layer.begin();cosmic.render();guard.enter();layer.end(shown);
+                    }finally{guard.leave();GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);}
+                    else{shown=null;cosmic.render();}
                     if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Cosmic EGL swap failed");
                 }
                 if(moving)schedule();

@@ -6,6 +6,7 @@ import android.opengl.GLES30;
 final class WallpaperStage implements AutoCloseable {
     private final int width,height;
     private final int[] textures=new int[3],framebuffers=new int[2];
+    private final int[] layerFramebuffer=new int[1],layerBuffers=new int[2];
     private int program,vao,part;
     WallpaperStage(int width,int height){
         this.width=width;this.height=height;
@@ -42,6 +43,34 @@ final class WallpaperStage implements AutoCloseable {
         int[] ok={0};GLES30.glGetShaderiv(s,GLES30.GL_COMPILE_STATUS,ok,0);
         if(ok[0]==0){String error=GLES30.glGetShaderInfoLog(s);GLES30.glDeleteShader(s);throw new IllegalStateException(error);}return s;
     }
+    /**
+     * Sends the next drawing to a buffer of our own with the window's antialiasing. A multisampled window
+     * cannot be relied on for copies, so live wallpapers draw here whenever they are shown moved.
+     */
+    void begin(){
+        if(layerFramebuffer[0]==0){
+            int[] max=new int[1];GLES30.glGetInternalformativ(GLES30.GL_RENDERBUFFER,GLES30.GL_RGBA8,GLES30.GL_SAMPLES,1,max,0);
+            int samples=Math.min(4,Math.max(0,max[0]));
+            GLES30.glGenRenderbuffers(2,layerBuffers,0);GLES30.glGenFramebuffers(1,layerFramebuffer,0);
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,layerFramebuffer[0]);
+            for(int i=0;i<2;i++){
+                GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER,layerBuffers[i]);
+                GLES30.glRenderbufferStorageMultisample(GLES30.GL_RENDERBUFFER,samples,i==0?GLES30.GL_RGBA8:GLES30.GL_DEPTH_COMPONENT16,width,height);
+                GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER,i==0?GLES30.GL_COLOR_ATTACHMENT0:GLES30.GL_DEPTH_ATTACHMENT,GLES30.GL_RENDERBUFFER,layerBuffers[i]);
+            }
+            GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER,0);
+            if(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)!=GLES30.GL_FRAMEBUFFER_COMPLETE)throw new IllegalStateException("Wallpaper layer framebuffer");
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,layerFramebuffer[0]);
+    }
+    /** Shows what was drawn since begin() on the window, cropped. */
+    void end(float[] rect){
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST);GLES30.glDisable(GLES30.GL_BLEND);GLES30.glDisable(GLES30.GL_DEPTH_TEST);GLES30.glDisable(GLES30.GL_CULL_FACE);
+        GLES30.glColorMask(true,true,true,true);
+        GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER,layerFramebuffer[0]);GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,framebuffers[0]);
+        GLES30.glBlitFramebuffer(0,0,width,height,0,0,width,height,GLES30.GL_COLOR_BUFFER_BIT,GLES30.GL_NEAREST);
+        draw(0,textures[0],rect[2],rect[3],rect[0],1-rect[1]-rect[3]);
+    }
     /** Keeps the frame just drawn to the window, before it is swapped. */
     void capture(){
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);GLES30.glActiveTexture(GLES30.GL_TEXTURE0);
@@ -62,6 +91,6 @@ final class WallpaperStage implements AutoCloseable {
     }
     @Override public void close(){
         if(program!=0)GLES30.glDeleteProgram(program);if(vao!=0)GLES30.glDeleteVertexArrays(1,new int[]{vao},0);
-        GLES30.glDeleteFramebuffers(2,framebuffers,0);GLES30.glDeleteTextures(3,textures,0);program=vao=0;
+        GLES30.glDeleteFramebuffers(2,framebuffers,0);GLES30.glDeleteFramebuffers(1,layerFramebuffer,0);GLES30.glDeleteRenderbuffers(2,layerBuffers,0);GLES30.glDeleteTextures(3,textures,0);program=vao=0;
     }
 }

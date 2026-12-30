@@ -16,7 +16,7 @@ import java.nio.FloatBuffer;
 final class StereoRenderer implements WallpaperRenderer {
     final StereoMotion motion;
     private AssetGl split,compose;
-    private final int[] textures=new int[3],framebuffer=new int[1],vaos=new int[2],vbo=new int[1];
+    private final int[] textures=new int[3],framebuffer=new int[1],target=new int[1],vaos=new int[2],vbo=new int[1];
     private final float[] crop=new float[16],flip=new float[16];
     private final int width,height;
     private float cropX,cropY;
@@ -100,13 +100,14 @@ final class StereoRenderer implements WallpaperRenderer {
     /** Live settings, on the render looper; defaults are sensitivity 0 and AOD on. */
     void configure(int sensitivity,boolean allowAod){motion.configure(sensitivity,allowAod);}
     public void render(){
+        GLES30.glGetIntegerv(GLES30.GL_DRAW_FRAMEBUFFER_BINDING,target,0);
         GLES30.glViewport(0,0,width,height);GLES30.glDisable(GLES30.GL_SCISSOR_TEST);
         GLES30.glDisable(GLES30.GL_BLEND);GLES30.glDisable(GLES30.GL_DEPTH_TEST);GLES30.glDisable(GLES30.GL_CULL_FACE);
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,framebuffer[0]);
         split.use();bind(0,textures[0]);bind(1,textures[1]);
         GLES30.glUniform2f(split.at("shift"),motion.shiftX(),motion.shiftY());
         GLES30.glBindVertexArray(vaos[0]);GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP,0,4);
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,target[0]);
         compose.use();bind(0,textures[2]);bind(1,textures[0]);
         float sx=cropX*motion.scale(),sy=cropY*motion.scale();
         Matrix.setIdentityM(crop,0);crop[0]=sx;crop[5]=sy;crop[12]=(1-sx)*.5f;crop[13]=(1-sy)*.5f;
