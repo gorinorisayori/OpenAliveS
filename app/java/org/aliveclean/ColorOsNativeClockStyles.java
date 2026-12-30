@@ -37,7 +37,7 @@ final class ColorOsNativeClockStyles {
                     if(call.hasThrowable())return;
                     try{
                         Context host=(Context)call.args[0];
-                        Context module=host.createPackageContext("org.aliveclean",0);
+                        Context module=host.createPackageContext("org.openalives",0);
                         NativeClockProvider factory=new NativeClockProvider(host,module.getAssets(),null);
                         XposedHelpers.setAdditionalInstanceField(call.thisObject,FIELD,factory);
                         NativeClockLoadState.provider();

@@ -10,7 +10,7 @@ import java.util.*;
 
 /** Same-UID state and scene relay for isolated native player processes. */
 public final class XiaomiState extends ContentProvider {
-    static final Uri URI=Uri.parse("content://org.aliveclean.xiaomi/state");
+    static final Uri URI=Uri.parse("content://org.openalives.xiaomi/state");
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Map<IBinder,Messenger> clients=new HashMap<>();
     private Bundle scene;

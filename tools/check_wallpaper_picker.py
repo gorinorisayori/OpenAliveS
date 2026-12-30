@@ -185,7 +185,7 @@ public class WallpaperPickerTest {
         check(!WallpaperPicker.applied(manager,expected,0,false,10,20),"changed unrelated lock must not commit");
         Build.VERSION.SDK_INT=33;manager.home=new WallpaperInfo(expected);manager.homeId=10;
         check(!WallpaperPicker.applied(manager,expected,0,true,10,20),"legacy cancel must not commit");
-        WallpaperInfo alive=new WallpaperInfo(new ComponentName("org.aliveclean/org.aliveclean.CleanWallpaper"));
+        WallpaperInfo alive=new WallpaperInfo(new ComponentName("org.openalives/org.aliveclean.CleanWallpaper"));
         WallpaperInfo other=new WallpaperInfo(new ComponentName("other/other.Service"));
         Build.VERSION.SDK_INT=35;manager.home=other;manager.lock=alive;manager.lockId=21;
         check(AppliedWallpaper.supported(AppliedWallpaper.lock(manager)),"lock-only Alive must configure AOD");
@@ -196,9 +196,10 @@ public class WallpaperPickerTest {
         manager.lockId=-1;
         check(AppliedWallpaper.supported(AppliedWallpaper.lock(manager)),"shared lock must inherit home");
         for(String family:new String[]{"Earth","Moon","Mars","Saturn","Snowmountain","Geometry"})
-            check(AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("org.aliveclean/org.aliveclean.XiaomiWallpaper$"+family))),"supported Xiaomi component: "+family);
+            check(AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("org.openalives/org.aliveclean.XiaomiWallpaper$"+family))),"supported Xiaomi component: "+family);
         check(!AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("other/org.aliveclean.CleanWallpaper"))),"component in wrong package");
-        check(!AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("org.aliveclean/org.aliveclean.UnknownWallpaper"))),"unknown component in app package");
+        check(!AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("org.aliveclean/org.aliveclean.CleanWallpaper"))),"the original app is not this app");
+        check(!AppliedWallpaper.supported(new WallpaperInfo(new ComponentName("org.openalives/org.aliveclean.UnknownWallpaper"))),"unknown component in app package");
         Build.VERSION.SDK_INT=33;
         check(AppliedWallpaper.supported(AppliedWallpaper.lock(manager)),"legacy shared lock");
         Build.VERSION.SDK_INT=35;lateResults(expected);

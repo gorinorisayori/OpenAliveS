@@ -17,7 +17,7 @@ import java.security.MessageDigest;
  * to the system installer. Nothing is downloaded or installed without a tap.
  */
 final class Updates {
-    static final String ACTION_INSTALL="org.aliveclean.UPDATE_STATUS";
+    static final String ACTION_INSTALL="org.openalives.UPDATE_STATUS";
     private static final String RELEASES="https://api.github.com/repos/gorinorisayori/OpenAliveS/releases?per_page=10";
     private static final long INTERVAL=12*60*60*1000L;
     private static boolean installing;

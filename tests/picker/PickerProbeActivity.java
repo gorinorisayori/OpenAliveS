@@ -17,7 +17,7 @@ public final class PickerProbeActivity extends Activity {
     private final StringBuilder report=new StringBuilder();
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        expected=new ComponentName("org.aliveclean","org.aliveclean.CleanWallpaper");
+        expected=new ComponentName("org.openalives","org.aliveclean.CleanWallpaper");
         forceFallback=getIntent().getBooleanExtra("fallback",false);
         try{
             boolean reliable=WallpaperPicker.open(this,expected,20);

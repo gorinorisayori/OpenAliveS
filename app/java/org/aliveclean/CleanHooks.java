@@ -37,7 +37,7 @@ public final class CleanHooks implements IXposedHookLoadPackage {
         if(ambientHooked)return;
         XposedHelpers.findAndHookMethod(WallpaperInfo.class,"supportsAmbientMode",new XC_MethodHook(){
             @Override protected void afterHookedMethod(MethodHookParam call){
-                if("org.aliveclean".equals(((WallpaperInfo)call.thisObject).getPackageName()))call.setResult(true);
+                if("org.openalives".equals(((WallpaperInfo)call.thisObject).getPackageName()))call.setResult(true);
             }
         });
         ambientHooked=true;
@@ -51,7 +51,7 @@ public final class CleanHooks implements IXposedHookLoadPackage {
             if(base==null){XposedBridge.log("AliveClean: ambient permission adapter unavailable on this framework");return false;}
             XposedHelpers.findAndHookMethod(base,"checkPermission",String.class,String.class,int.class,new XC_MethodHook(){
                 @Override protected void beforeHookedMethod(MethodHookParam call){
-                    if("android.permission.AMBIENT_WALLPAPER".equals(call.args[0])&&"org.aliveclean".equals(call.args[1]))call.setResult(android.content.pm.PackageManager.PERMISSION_GRANTED);
+                    if("android.permission.AMBIENT_WALLPAPER".equals(call.args[0])&&"org.openalives".equals(call.args[1]))call.setResult(android.content.pm.PackageManager.PERMISSION_GRANTED);
                 }
             });
             return true;

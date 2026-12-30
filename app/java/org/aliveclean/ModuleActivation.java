@@ -6,8 +6,8 @@ import android.os.*;
 
 /** A live SystemUI module receipt, separate from optional clock capabilities. */
 final class ModuleActivation {
-    static final String QUERY="org.aliveclean.QUERY_MODULE_ACTIVATION";
-    private static final Uri STATUS=Uri.parse("content://org.aliveclean.clock.runtime");
+    static final String QUERY="org.openalives.QUERY_MODULE_ACTIVATION";
+    private static final Uri STATUS=Uri.parse("content://org.openalives.clock.runtime");
     private static final Binder OWNER=new Binder();
     private static final java.util.concurrent.atomic.AtomicBoolean announcing=new java.util.concurrent.atomic.AtomicBoolean();
     static void announce(Context context){

@@ -33,7 +33,7 @@ Samsung support is written for the Galaxy A36 on One UI 9 (Android 17). **It pas
 
 ## Install
 
-**Samsung:** uninstall any existing OpenAlive first, because it is signed with a different key. This deletes its settings and imported photos. Install the APK, open the app, choose a wallpaper and apply it. LSPosed is optional: enable the module for System UI only and restart System UI.
+**Samsung:** uninstall the original OpenAlive or an older version of this fork, because this one installs as a separate app. That deletes their settings and imported photos. Install the APK, open the app, choose a wallpaper and apply it. LSPosed is optional: enable the module for System UI only and restart System UI.
 
 **ColorOS:** root and LSPosed are required. Enable the module for System Framework, System UI and Wallpapers & style (`com.oplus.wallpapers`), reboot, then open the app and apply a wallpaper. The original author developed this mainly on ColorOS 17 and also reports 17.0.202 as supported.
 

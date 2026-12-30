@@ -271,7 +271,7 @@ final class ColorOsNotificationEffects {
         Object host=XposedHelpers.callMethod(controller,"getAodBlackLayout");
         if(!(host instanceof ViewGroup))return;
         final int generation=++lightGeneration;final Object owner=controller;final boolean ring=mode==3;
-        Context assets=context.createPackageContext("org.aliveclean",0);
+        Context assets=context.createPackageContext("org.openalives",0);
         new Thread(()->{
             try{
                 FlymeNotificationLight.Model model=FlymeNotificationLight.load(assets,ring);

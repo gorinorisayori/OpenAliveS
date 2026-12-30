@@ -69,7 +69,7 @@ else:
 run(BT/('aapt2'+EXE),'compile','--dir',VENDOR/'res','-o',OUT/'vendor-res.zip')
 run(BT/('aapt2'+EXE),'compile','--dir',ROOT/'app/res','-o',OUT/'app-res.zip')
 run(BT/('aapt2'+EXE),'link','-o',OUT/'base.apk','--manifest',ROOT/'app/AndroidManifest.xml','-I',ANDROID,
-    '--auto-add-overlay','--java',OUT/'generated','-A',ROOT/'app/assets',OUT/'vendor-res.zip','-R',OUT/'app-res.zip')
+    '--auto-add-overlay','--custom-package','org.aliveclean','--java',OUT/'generated','-A',ROOT/'app/assets',OUT/'vendor-res.zip','-R',OUT/'app-res.zip')
 javac_args('api',['-encoding','UTF-8','-source','8','-target','8','-bootclasspath',ANDROID,'-d',OUT/'ui-api',*sorted((ROOT/'tools/ui-api').rglob('*.java'))])
 # Compile the Java 8 decoder from the pinned upstream sources. No decoder APK
 # download, native executable or runtime network dependency is needed.

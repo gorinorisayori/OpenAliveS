@@ -56,7 +56,7 @@ def instrument_foreground(component, timeout=90, hidden_api=False, extras=()):
 (OUT/'AndroidManifest.xml').write_text('''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aliveclean.nativeclocktest">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-<queries><package android:name="org.aliveclean"/><package android:name="com.oplus.keyguard.personality.clocks"/><package android:name="com.oplus.keyguard.clock.base"/><package android:name="com.oplus.wallpapers"/><package android:name="com.oplus.keyguard.style.widgets"/><package android:name="com.nearme.instant.platform"/></queries>
+<queries><package android:name="org.openalives"/><package android:name="com.oplus.keyguard.personality.clocks"/><package android:name="com.oplus.keyguard.clock.base"/><package android:name="com.oplus.wallpapers"/><package android:name="com.oplus.keyguard.style.widgets"/><package android:name="com.nearme.instant.platform"/></queries>
 <application android:label="OpenAlive clock test" android:debuggable="true"><activity android:name="org.aliveclean.ClockTestActivity" android:exported="true" android:hardwareAccelerated="false" android:theme="@android:style/Theme.Material.NoActionBar"/></application>
 <instrumentation android:name="org.aliveclean.NativeClockInstrumentation" android:targetPackage="org.aliveclean.nativeclocktest"/>
 <instrumentation android:name="org.aliveclean.AliveTemplateInstrumentation" android:targetPackage="org.aliveclean.nativeclocktest"/>

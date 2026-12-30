@@ -1,8 +1,8 @@
-**Test build. This version has not been run on a phone yet.** It is meant for Samsung phones with One UI 9. The first test build opened on a Galaxy A36, but reported "Not applied" after a screen was chosen.
+**Test build. This version has not been run on a phone yet.** It is meant for Samsung phones with One UI 9. The previous test build applied on a Galaxy A36 once its LSPosed module was off and the phone had been restarted.
 
-New since test-2: the app checks for newer builds of this fork and can download and install them if they are signed with the same key. New since test-1: the **Custom Bubbles** and **Custom Orb** live wallpapers with your own colors, and a changed apply check. If applying still fails, tap **Copy details** and include them in your report.
+New since test-3: the app has its own app ID, `org.openalives`, so leftover hooks of the original LSPosed module should no longer block it. New since test-2: the app checks for newer builds of this fork and can download and install them if they are signed with the same key. New since test-1: the **Custom Bubbles** and **Custom Orb** live wallpapers with your own colors, and a changed apply check. If applying still fails, tap **Copy details** and include them in your report.
 
-- **Uninstall first.** This applies unless the installed build has the same signer as the one shown at the end of these notes. Uninstall the original OpenAlive or any earlier test build before installing it. That deletes its settings and stored photos.
+- **Remove the old app.** This build installs as a separate app. Uninstall the original OpenAlive and test-1 to test-3, so you do not have two. That deletes their settings and stored photos.
 - **Root is not needed. LSPosed is optional.** Leave the module off for the first try.
 - Download the `.apk` below and open it on the phone. `SHA256SUMS` has its checksum.
 - What to try, and what is still unknown: [test steps](https://github.com/gorinorisayori/OpenAliveS/blob/claude/lucid-ptolemy-m50ukd/docs/samsung.md#test-steps).

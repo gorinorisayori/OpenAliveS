@@ -1,13 +1,13 @@
 """Applies the wallpaper through the system preview on a running emulator and saves what happened.
 
-Usage: apply.py APK OUTPUT_DIR. Needs adb. The test app in tests/probe is recognized by its name. The emulator is stock Android, so a pass says nothing
+Usage: apply.py APK OUTPUT_DIR [PACKAGE]. Needs adb. The test app in tests/probe is recognized by its name. The emulator is stock Android, so a pass says nothing
 about the preview of a phone vendor; a failure here is a fault of the app.
 """
 import pathlib,re,subprocess,sys,time
 import xml.etree.ElementTree as ET
 
 APK,OUT=sys.argv[1],pathlib.Path(sys.argv[2]);OUT.mkdir(parents=True,exist_ok=True)
-PACKAGE='org.aliveclean';step=0
+PACKAGE=sys.argv[3] if len(sys.argv)>3 else 'org.openalives';step=0
 
 def adb(*args,check=False,binary=False,timeout=300):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=timeout)
@@ -54,7 +54,7 @@ if 'probe' in APK:
         shell('am start -W -n org.aliveprobe/.Main');time.sleep(3)
     print(next((l for l in (n.get('text') or '' for n in nodes()) if 'now:' in l),'no report'))
     print('PROBE_OK' if good==3 else f'PROBE_FAILED {good}');sys.exit(good!=3)
-shell(f'am start -W -n {PACKAGE}/.MainActivity');time.sleep(12)
+shell(f'am start -W -n {PACKAGE}/org.aliveclean.MainActivity');time.sleep(12)
 tap('Apply( to)?','editor')
 time.sleep(5)
 preview()
@@ -63,5 +63,5 @@ shell('input keyevent HOME');time.sleep(6);look('home');text=wallpaper('after')
 shell('input keyevent SLEEP');time.sleep(6);shell('input keyevent WAKEUP');time.sleep(4);look('lock')
 shell('wm dismiss-keyguard');time.sleep(5);look('unlocked');time.sleep(20);last=wallpaper('later')
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
-print('=== log');print('\n'.join([l[:400] for l in log.splitlines() if re.search(r'AliveClean|E AndroidRuntime|FATAL|DEBUG   :|allpaper|am_crash|Process org\.aliveclean|:org\.aliveclean',l) and 'NodeInfoDumper' not in l][-250:]))
-ok=PACKAGE in last;print('APPLY_OK' if ok else 'APPLY_FAILED');sys.exit(0 if ok else 1)
+print('=== log');print('\n'.join([l[:400] for l in log.splitlines() if re.search(r'AliveClean|E AndroidRuntime|FATAL|DEBUG   :|allpaper|am_crash|aliveclean|openalives',l) and 'NodeInfoDumper' not in l][-250:]))
+ok=PACKAGE+'/' in last;print('APPLY_OK' if ok else 'APPLY_FAILED');sys.exit(0 if ok else 1)

@@ -176,7 +176,7 @@ final class ColorOsNativeClockFonts {
         synchronized Context wrap(Context base) {
             try {
                 if (manager == null) {
-                    AssetManager candidate = base.createPackageContext("org.aliveclean", 0).getAssets();
+                    AssetManager candidate = base.createPackageContext("org.openalives", 0).getAssets();
                     for (String path : NativeClockFonts.PATHS) {
                         try (InputStream in = candidate.open(path)) { if (in.read() < 0) return null; }
                     }

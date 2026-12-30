@@ -7,7 +7,7 @@ import android.os.*;
 
 /** Authenticated Binder bootstrap. No image files or unrestricted operations are exposed. */
 public final class SceneProvider extends ContentProvider {
-    static final Uri CONFIGURATION=Uri.parse("content://org.aliveclean.scene/configuration");
+    static final Uri CONFIGURATION=Uri.parse("content://org.openalives.scene/configuration");
     static void changed(Context context){context.getContentResolver().notifyChange(CONFIGURATION,null);}
     @Override public boolean onCreate(){return true;}
     @Override public Bundle call(String method,String argument,Bundle extras){

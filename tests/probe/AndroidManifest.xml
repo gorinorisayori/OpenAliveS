@@ -4,7 +4,7 @@
   <!-- Requested by OpenAlive as well; ordinary apps are never granted it. -->
   <uses-permission android:name="android.permission.AMBIENT_WALLPAPER"/>
   <uses-feature android:name="android.software.live_wallpaper" android:required="true"/>
-  <queries><package android:name="org.aliveclean"/><intent><action android:name="android.service.wallpaper.CHANGE_LIVE_WALLPAPER"/></intent></queries>
+  <queries><package android:name="org.openalives"/><intent><action android:name="android.service.wallpaper.CHANGE_LIVE_WALLPAPER"/></intent></queries>
   <application android:label="Wallpaper test" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
     <activity android:name=".Main" android:exported="true" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|screenLayout|uiMode">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

@@ -8,7 +8,7 @@ import android.os.*;
  * to {@link StandardScenes}; a missing or partial bridge leaves the public events in charge.
  */
 final class SceneHints {
-    static final String ACTION="org.aliveclean.SCENE_HINT";
+    static final String ACTION="org.openalives.SCENE_HINT";
     interface Listener {void hint(int mode,long time);}
 
     static BroadcastReceiver register(Context context,Listener listener){
@@ -27,7 +27,7 @@ final class SceneHints {
         return receiver;
     }
     static void send(Context context,int mode,long time){
-        context.sendBroadcast(new Intent(ACTION).setPackage("org.aliveclean")
+        context.sendBroadcast(new Intent(ACTION).setPackage("org.openalives")
                 .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY|Intent.FLAG_RECEIVER_FOREGROUND)
                 .putExtra("mode",mode).putExtra("time",time));
     }

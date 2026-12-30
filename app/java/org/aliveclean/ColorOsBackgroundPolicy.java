@@ -10,7 +10,7 @@ import org.xmlpull.v1.XmlPullParser;
 
 /** One-shot request through Battery's own policy writer, only for this wallpaper. */
 final class ColorOsBackgroundPolicy {
-    private static final String PACKAGE="org.aliveclean";
+    private static final String PACKAGE="org.openalives";
     static void allow()throws Exception {
         try(PlatformProvider battery=new PlatformProvider("com.oplus.powermanager",0)){
             ArrayList<String> packages=new ArrayList<>();packages.add(PACKAGE);

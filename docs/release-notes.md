@@ -1,4 +1,9 @@
-0.4.44-samsung.3: update check. **Not yet confirmed on a phone.**
+0.4.44-samsung.4: own app ID. **Not yet confirmed on a phone.**
+
+- The app ID is now `org.openalives` instead of `org.aliveclean`, so hooks of the original LSPosed module that are still loaded no longer affect this fork. Version samsung.3 applied on a Galaxy A36 after the module was off and the phone had been restarted.
+- It installs next to older versions as a separate app. Uninstall the old one; settings and imported photos do not carry over.
+
+0.4.44-samsung.3: update check.
 
 - The home page looks for a newer build of this fork at most every 12 hours, and when you tap **Check for updates**. A build signed with the same key can be downloaded and installed from the app; Android still asks you to confirm. For a build with another key, the app explains that the old one has to be uninstalled first and opens the release page.
 - The app now needs internet access and the permission to install apps. Its only connection is to `api.github.com`; the network configuration gives the bundled vendor renderers no trusted certificates for other hosts. Downloads run in the system's download service, and the SHA-256 is compared before installing.

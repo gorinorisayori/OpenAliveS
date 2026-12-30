@@ -11,7 +11,7 @@ final class NativeClockAvailability {
     // Version 2 adds the complete independent HyperOS catalog. An older
     // four-style SystemUI factory cannot accept those new persisted IDs.
     static final int API=2;
-    private static final Uri URI=Uri.parse("content://org.aliveclean.clock.runtime");
+    private static final Uri URI=Uri.parse("content://org.openalives.clock.runtime");
     private static final Binder OWNER=new Binder(){
         @Override protected boolean onTransact(int code,android.os.Parcel data,android.os.Parcel reply,int flags)throws android.os.RemoteException{
             if(code!=NativeClockLoadState.TRANSACTION_SNAPSHOT)return super.onTransact(code,data,reply,flags);
@@ -74,7 +74,7 @@ final class NativeClockAvailability {
         Thread worker=new Thread(()->{
             boolean retry=false;
             try{
-                Context assets=app.createPackageContext("org.aliveclean",0);
+                Context assets=app.createPackageContext("org.openalives",0);
                 // Copy and verify original code away from SystemUI's main thread,
                 // before advertising that the new renderer can be selected.
                 NativeClockRuntime.unpack(NativeClockProvider.resourceContext(app,assets.getAssets()),"hyperos");

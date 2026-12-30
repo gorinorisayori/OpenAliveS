@@ -8,6 +8,12 @@ The original wallpaper declares `supportsAmbientMode="true"`. Android's `Wallpap
 
 This fork declares `false`. On ColorOS the active module still reports ambient support, the same way it already does for the six Xiaomi wallpapers.
 
+## Old LSPosed hooks
+
+On the A36, test-3 was still refused while three plain test wallpapers from `tests/probe` were set without a problem. After the OpenAlive module was turned off and the phone was restarted without root, the same build applied.
+
+The likely cause is the module of the original app. It reports ambient support for every wallpaper of the package `org.aliveclean`, and a hook that is loaded in the system server stays until the next restart, even after the app is uninstalled. The refusal itself was not read from a system log. This fork therefore has its own package since 0.4.44-samsung.4, `org.openalives`, which that module does not match. The Java classes keep the name `org.aliveclean`. Whether this build applies while LSPosed is active is not tested yet.
+
 ## How it works without root or LSPosed
 
 - Applying opens the system preview, `CHANGE_LIVE_WALLPAPER`. On the A36 this action resolves to `com.android.wallpaper.livepicker/.LiveWallpaperChange`.
@@ -30,15 +36,15 @@ Set the property to `""` to turn it off again. A failed start of the framework a
 
 ## Not confirmed on a phone
 
-- Why 0.4.44-samsung.1 reported "Not applied" on the A36 after a screen was chosen in the system preview. The cause was not found; the longer check covers a late or missing confirmation, and otherwise shows details to copy.
+- Whether 0.4.44-samsung.4 applies while LSPosed is active. See [Old LSPosed hooks](#old-lsposed-hooks).
 - Whether One UI accepts the wallpaper for the lock screen, or only for the home screen.
 - What the AOD shows when the option to show the lock screen wallpaper on it is on.
 - Transition timing, battery use, and the Vivo and Xiaomi renderers on this phone's GPU.
 
 ## Test steps
 
-1. Uninstall the existing OpenAlive (`org.aliveclean`). It has another signing key. Its settings and imported photos are deleted.
-2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.3-arm64-v8a.apk`.
+1. Uninstall the existing OpenAlive (`org.aliveclean`). It would stay next to this one as a second app. Its settings and imported photos are deleted.
+2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.4-arm64-v8a.apk`.
 3. Keep the module disabled in LSPosed for the first round. Open the app. The status row should read `LSPosed: off (optional)` and `Root: not needed`, without a superuser prompt.
 4. Open **Alive wallpapers**, choose a photo and tap **Apply**. In the system preview choose home and lock screen if it is offered. Note which choices appear.
 5. Go to the home screen. The wallpaper should be there.

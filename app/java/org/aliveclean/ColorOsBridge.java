@@ -9,8 +9,8 @@ import de.robv.android.xposed.*;
 /** Event-driven adapter for the verified ColorOS 17 SystemUI classes. */
 final class ColorOsBridge {
     static boolean ownsWallpaper(){return selected;}
-    static final String ACTION="org.aliveclean.SCENE";
-    static final String ACTION_LAYOUT="org.aliveclean.AOD_LAYOUT";
+    static final String ACTION="org.openalives.SCENE";
+    static final String ACTION_LAYOUT="org.openalives.AOD_LAYOUT";
     static final String SENDER_PERMISSION="android.permission.STATUS_BAR";
     private static volatile boolean selected;
     private static Context context;
@@ -398,7 +398,7 @@ final class ColorOsBridge {
     private static synchronized void initialize(Context c) {
         ColorOsNativeClockFonts.systemUiStarted(c);
         if(context!=null)return;context=c.getApplicationContext();if(context==null)context=c;
-        try{wallpaperUid=context.getPackageManager().getApplicationInfo("org.aliveclean",0).uid;}catch(android.content.pm.PackageManager.NameNotFoundException error){failure("wallpaper identity",error);}
+        try{wallpaperUid=context.getPackageManager().getApplicationInfo("org.openalives",0).uid;}catch(android.content.pm.PackageManager.NameNotFoundException error){failure("wallpaper identity",error);}
         HandlerThread thread=new HandlerThread("AliveWallpaperObserver");thread.start();worker=new Handler(thread.getLooper());
         IntentFilter filter=new IntentFilter(Intent.ACTION_WALLPAPER_CHANGED);
         filter.addAction("android.intent.action.USER_SWITCHED");
@@ -448,7 +448,7 @@ final class ColorOsBridge {
             if(Build.VERSION.SDK_INT>=34)info=manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK);
             else info=manager.getWallpaperInfo();
             if(info==null&&manager.getWallpaperId(WallpaperManager.FLAG_LOCK)<0)info=manager.getWallpaperInfo();
-            selected=info!=null&&"org.aliveclean".equals(info.getPackageName());
+            selected=info!=null&&"org.openalives".equals(info.getPackageName());
             {if(Diagnostics.TRACE)XposedBridge.log("AliveClean: lock wallpaper selected="+selected);}
             if(selected){connect();readConfiguration();}
             else main.post(()->{immersiveBackdrop.clear();localWallpaperColor=-1;vivoWallpaper=false;notificationEffects.configure(0,10,"blue");updateContinuousAod();aodClock.configure(context,false,0);clocks.scene(context,false,-1,"");stateOrder.disconnect();lastMode=-1;lastPhase=0;synchronized(ColorOsBridge.class){connectAttempts=0;}});
@@ -459,7 +459,7 @@ final class ColorOsBridge {
         worker.post(()->{
             try{
                 Bundle request=new Bundle();request.putBinder("owner",owner);request.putBinder("clock_feedback",clockFeedback.getBinder());request.putInt("clock_api",clockApi?4:0);request.putString("clock_error",aodClock.installError());
-                Bundle reply=context.getContentResolver().call(android.net.Uri.parse("content://org.aliveclean.scene"),"connect",null,request);
+                Bundle reply=context.getContentResolver().call(android.net.Uri.parse("content://org.openalives.scene"),"connect",null,request);
                 if(reply==null||reply.getBinder("channel")==null)throw new IllegalStateException("Missing scene channel");
                 IBinder binder=reply.getBinder("channel");
                 binder.linkToDeath(()->{channel=null;main.post(()->{updateContinuousAod();aodClock.rendererLost();});if(selected)worker.postDelayed(ColorOsBridge::connect,500);},0);
@@ -503,7 +503,7 @@ final class ColorOsBridge {
         // connection restores rendering at the receiver; never send it as layout.
         if(what==3){connect();return;}
         if(context!=null){
-            Intent event=new Intent(what==1?ACTION:ACTION_LAYOUT).setPackage("org.aliveclean").addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtras(data);
+            Intent event=new Intent(what==1?ACTION:ACTION_LAYOUT).setPackage("org.openalives").addFlags(Intent.FLAG_RECEIVER_FOREGROUND).putExtras(data);
             context.sendBroadcast(event);connect();
         }
     }

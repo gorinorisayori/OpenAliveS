@@ -6,7 +6,7 @@ import java.lang.reflect.InvocationTargetException;
 
 /** ColorOS's device-motion permission, granted only to our primary-user package. */
 final class ColorOsMotionPermission {
-    private static final String PACKAGE="org.aliveclean";
+    private static final String PACKAGE="org.openalives";
     private static final String OP="android:direction_sensors";
 
     /** False means this ROM does not expose the vendor operation. */

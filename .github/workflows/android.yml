@@ -93,6 +93,13 @@ jobs:
           (pathlib.Path(os.environ['RUNNER_TEMP'])/'openalive.jks').unlink(missing_ok=True)
           PY
 
+  # Sets the new build as the wallpaper of an emulator with stock Android.
+  apply:
+    needs: build
+    uses: ./.github/workflows/apply-test.yml
+    with:
+      artifact: OpenAlive-arm64-v8a
+
   # Only for tags or an explicit request. Test builds never reach the release check.
   release:
     needs: build
@@ -129,7 +136,7 @@ jobs:
   # By hand only: shares the APK of this run for phone tests. It is never a signed release,
   # so it uses its own test-N tags and does not touch the checks above.
   test-release:
-    needs: build
+    needs: [build, apply]
     if: github.event_name == 'workflow_dispatch' && inputs.test_tag != '' && !inputs.release
     runs-on: ubuntu-24.04
     permissions:

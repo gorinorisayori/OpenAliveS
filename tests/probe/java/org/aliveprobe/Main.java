@@ -11,7 +11,7 @@ public final class Main extends Activity {
     private static final String[] NAMES={"1 · red","2 · green","3 · blue","4 · OpenAlive itself"};
     private static final ComponentName[] TARGETS={
         new ComponentName("org.aliveprobe","org.aliveprobe.Probe$One"),new ComponentName("org.aliveprobe","org.aliveprobe.Probe$Two"),
-        new ComponentName("org.aliveprobe","org.aliveprobe.Probe$Three"),new ComponentName("org.aliveclean","org.aliveclean.CleanWallpaper")};
+        new ComponentName("org.aliveprobe","org.aliveprobe.Probe$Three"),new ComponentName("org.openalives","org.aliveclean.CleanWallpaper")};
     private final Handler main=new Handler(Looper.getMainLooper());
     private TextView output;
 
@@ -37,7 +37,7 @@ public final class Main extends Activity {
         Intent intent=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,target);
         ComponentName preview=intent.resolveActivity(getPackageManager());
         String installed="";
-        if(index==3)try{installed=", OpenAlive "+getPackageManager().getPackageInfo("org.aliveclean",0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException missing){installed=", OpenAlive is not installed";}
+        if(index==3)try{installed=", OpenAlive "+getPackageManager().getPackageInfo("org.openalives",0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException missing){installed=", OpenAlive is not installed";}
         Log.add(this,"== test "+(index+1)+" via "+(preview==null?"nothing":preview.flattenToShortString())+installed+", "+status());
         try{startActivityForResult(intent,index);}catch(RuntimeException error){Log.add(this,"could not open: "+error);}
     }

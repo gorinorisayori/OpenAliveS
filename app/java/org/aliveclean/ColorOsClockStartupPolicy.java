@@ -5,7 +5,7 @@ import java.util.ArrayList;
 
 /** Ask ColorOS's own startup manager to allow SystemUI to open our clock provider. */
 final class ColorOsClockStartupPolicy {
-    private static final String PACKAGE="org.aliveclean";
+    private static final String PACKAGE="org.openalives";
 
     static void allow() throws Exception {
         try(PlatformProvider startup=new PlatformProvider("com.oplus.startup.provider",0)){

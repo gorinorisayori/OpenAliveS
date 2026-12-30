@@ -22,7 +22,7 @@ public final class HansLeaseInstrumentation extends Instrumentation {
             field(lease,"request",Service.class.getMethod("requestFrozenDelay",int.class,String.class,long.class,String.class,IBinder.class));
             field(lease,"cancel",Service.class.getMethod("cancelFrozenDelay",int.class));
             lease.renew(null,20_000L);
-            check(service.requests==1&&service.uid==10595&&"org.aliveclean".equals(service.pkg)&&service.duration==20_000L,"lease target or duration");
+            check(service.requests==1&&service.uid==10595&&"org.openalives".equals(service.pkg)&&service.duration==20_000L,"lease target or duration");
             IBinder old=service.callback;callback(old,41,0);check("granted".equals(lease.status()),"grant callback");
             lease.renew(null,20_000L);callback(old,42,1);check("requested".equals(lease.status()),"stale denial changed new lease");
             callback(service.callback,43,0);check("expired".equals(lease.status()),"timeout callback");

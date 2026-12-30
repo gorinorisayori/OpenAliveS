@@ -118,7 +118,7 @@ public final class XiaomiAodProbe extends Instrumentation {
     static View find(View root,String name){return root.findViewById(root.getResources().getIdentifier(name,"id","com.miui.aod"));}
     public void onStart(){Bundle result=new Bundle();boolean ok=false;
         try{
-            Context module=getTargetContext().createPackageContext("org.aliveclean",0);
+            Context module=getTargetContext().createPackageContext("org.openalives",0);
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
             try(InputStream in=module.getAssets().open("xiaomi/catalog.json")){byte[] b=new byte[4096];for(int n;(n=in.read(b))!=-1;)bytes.write(b,0,n);}
             JSONArray catalog=new JSONArray(bytes.toString("UTF-8"));

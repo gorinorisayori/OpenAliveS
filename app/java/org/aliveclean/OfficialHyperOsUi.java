@@ -62,7 +62,7 @@ final class OfficialHyperOsUi extends ContextWrapper {
             // A HyperOS boot class of the same name may exist but return null
             // until MIUI's own application initialization. Resolve only this
             // small adapter from our APK, leaving all other types with Android.
-            String moduleApk=host.getPackageManager().getApplicationInfo("org.aliveclean",0).sourceDir;
+            String moduleApk=host.getPackageManager().getApplicationInfo("org.openalives",0).sourceDir;
             ClassLoader bridge=new DexClassLoader(moduleApk,host.getCodeCacheDir().getPath(),null,Context.class.getClassLoader()){
                 @Override protected Class<?> loadClass(String name,boolean resolve)throws ClassNotFoundException{
                     if(name.equals("miui.util.font.MultiLangHelper")||name.equals("com.miui.aod.utils.LooperUtils")){Class<?> c=findLoadedClass(name);return c==null?findClass(name):c;}return super.loadClass(name,resolve);

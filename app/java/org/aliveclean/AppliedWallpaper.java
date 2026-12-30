@@ -17,7 +17,7 @@ final class AppliedWallpaper {
     static boolean supported(WallpaperInfo info){
         if(info==null)return false;
         ComponentName component=info.getComponent();
-        if(!"org.aliveclean".equals(component.getPackageName()))return false;
+        if(!"org.openalives".equals(component.getPackageName()))return false;
         switch(component.getClassName()){
             case "org.aliveclean.CleanWallpaper":
             case "org.aliveclean.XiaomiWallpaper$Earth":

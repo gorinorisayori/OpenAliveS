@@ -17,7 +17,7 @@ public final class PlatformProbe {
         if(args.length==0){for(Method m:WallpaperManager.class.getDeclaredMethods())if(m.getName().contains("WallpaperComponent")||m.getName().contains("Ambient"))System.out.println(m);}
         else if(args[0].equals("apply")){
             Method setter=WallpaperManager.class.getDeclaredMethod("setWallpaperComponent",ComponentName.class);setter.setAccessible(true);
-            System.out.println("APPLY_RESULT="+setter.invoke(manager,new ComponentName("org.aliveclean","org.aliveclean.CleanWallpaper")));
+            System.out.println("APPLY_RESULT="+setter.invoke(manager,new ComponentName("org.openalives","org.aliveclean.CleanWallpaper")));
         }
         System.exit(0);
         }catch(Throwable t){t.printStackTrace();System.exit(1);}

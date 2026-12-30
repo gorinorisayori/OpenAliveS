@@ -15,7 +15,7 @@ final class XiaomiAodClockView extends AodClockFace {
     XiaomiAodClockView(Context context,Bundle metadata){
         super(context);setClickable(false);setFocusable(false);setClipChildren(false);
         try{
-            Context assets=context.getPackageName().equals("org.aliveclean")?context:context.createPackageContext("org.aliveclean",0);
+            Context assets=context.getPackageName().equals("org.openalives")?context:context.createPackageContext("org.openalives",0);
             Context resources=NativeClockProvider.resourceContext(context,assets.getAssets());
             renderer=new XiaomiAodPreview.Renderer(resources,metadata);
             addView(renderer.view,new LayoutParams(-1,-1));

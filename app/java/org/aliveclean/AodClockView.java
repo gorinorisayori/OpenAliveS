@@ -25,7 +25,7 @@ final class AodClockView extends AodClockFace {
     private static synchronized Typeface digits(Context context){
         if(digits==null)try{
             Context assets=context;
-            if(!context.getPackageName().startsWith("org.aliveclean"))assets=context.createPackageContext("org.aliveclean",0);
+            if(!context.getPackageName().startsWith("org.openalives"))assets=context.createPackageContext("org.openalives",0);
             digits=Typeface.createFromAsset(assets.getAssets(),"clock/horizontal.otf");
         }catch(Exception error){android.util.Log.w("AliveClean","Original AOD font unavailable",error);digits=Typeface.create("sans-serif-condensed",Typeface.NORMAL);}
         return digits;

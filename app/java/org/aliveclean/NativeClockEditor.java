@@ -33,7 +33,7 @@ final class NativeClockEditor {
         // The outer view uses clock.base's resource context. Its cache belongs
         // to a different UID; use the native clock's actual host for IO/services.
         Context host=(Context)clockRoot.getClass().getMethod("getHostContext").invoke(clockRoot);
-        AssetManager assets=testAssets==null?host.createPackageContext("org.aliveclean",0).getAssets():testAssets;
+        AssetManager assets=testAssets==null?host.createPackageContext("org.openalives",0).getAssets():testAssets;
         Context originalContext=NativeClockProvider.resourceContext(host,assets);
         NativeClockStylePanel extra=cards(nativePanel.getContext(),originalContext,findHost(outer),()->{
             try{dismissForSwitch((Dialog)editor.getClass().getMethod("getBottomSheetDialog").invoke(editor));}

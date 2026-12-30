@@ -25,7 +25,7 @@ final class ColorOsAnimationLease {
         try{
             if(service==null){
                 // Resolve the installed application's UID, including its Android user.
-                uid=context.getPackageManager().getApplicationInfo("org.aliveclean",0).uid;
+                uid=context.getPackageManager().getApplicationInfo("org.openalives",0).uid;
                 Class<?> manager=Class.forName("android.os.ServiceManager",false,loader);
                 IBinder binder=(IBinder)manager.getMethod("getService",String.class).invoke(null,"oplus_freeze");
                 if(binder==null){status="unavailable";rejected=true;return;}
@@ -63,7 +63,7 @@ final class ColorOsAnimationLease {
             // a permanent exemption. Native callback reports permission/config denial.
             if(status.startsWith("denied:")){rejected=true;return;}
             status="requested";pending=true;
-            request.invoke(service,uid,"org.aliveclean",durationMs,"OpenAlive continuous AOD",callback);
+            request.invoke(service,uid,"org.openalives",durationMs,"OpenAlive continuous AOD",callback);
         }catch(Throwable error){status="unavailable:"+error.getClass().getSimpleName();rejected=true;}
     }
 

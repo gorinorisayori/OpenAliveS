@@ -24,7 +24,7 @@ public final class XiaomiApply {
         if(android.os.Process.myUid()!=1000)throw new SecurityException("System UID required");
         if(args.length!=1||!Arrays.asList("moon","earth","mars","snowmountain","geometry","saturn").contains(args[0]))throw new IllegalArgumentException("Unsupported component");
         Looper.prepareMainLooper();Class<?> at=Class.forName("android.app.ActivityThread");Object thread=at.getMethod("systemMain").invoke(null);Context c=(Context)at.getMethod("getSystemContext").invoke(thread);
-        WallpaperManager wm=WallpaperManager.getInstance(c);String family=args[0];ComponentName component=new ComponentName("org.aliveclean","org.aliveclean.XiaomiWallpaper$"+Character.toUpperCase(family.charAt(0))+family.substring(1));
+        WallpaperManager wm=WallpaperManager.getInstance(c);String family=args[0];ComponentName component=new ComponentName("org.openalives","org.aliveclean.XiaomiWallpaper$"+Character.toUpperCase(family.charAt(0))+family.substring(1));
         try{WallpaperManager.class.getMethod("setWallpaperComponentWithFlags",ComponentName.class,int.class).invoke(wm,component,WallpaperManager.FLAG_SYSTEM|WallpaperManager.FLAG_LOCK);}
         catch(InvocationTargetException e){
             // HyperOS may throw after the binder transaction, in its optional
