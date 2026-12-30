@@ -102,7 +102,7 @@ def stages():
     tap('Launcher',wait=5);tap('Wallpaper',wait=3);pick(9);home=shot('own-home',3);differ(lock,home,middle,3,'home photo of its own')
     tap('Lock screen|Lock',wait=5);alike(lock,shot('own-lock-again'),middle,'lock photo after choosing a home photo')
     tap('AOD',wait=6);alike(aod,shot('own-aod-again'),top,'AOD photo after choosing a home photo',.4)
-    tap('Launcher',wait=5);tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
+    tap('Launcher',wait=5);tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
     shell('input keyevent HOME');applied=shot('own-phone-home',5);shell('input keyevent SLEEP');time.sleep(10);shell('input keyevent WAKEUP');shot('own-phone-waking',0);locked=shot('own-phone-lock',4)
     differ(applied,locked,middle,3,'applied lock and home photos');shell('wm dismiss-keyguard');alike(applied,shot('own-phone-home-again',5),middle,'applied home photo after unlocking')
     # Leave Light has a framed photo; lock and home keep theirs. Then AOD goes back to the lock screen photo.
@@ -140,7 +140,7 @@ def vivo():
         slide('Speed',.05);slide('Bounce',.5);time.sleep(4)
         tap('Lock',wait=4);lock=shot('position-lock');differ(before,lock,b,0,'lock stays (info)');differ(placed,lock,b,2,'home and lock position')
         tap('Done',wait=4);tap('Launcher',wait=4);shot('editor-home')
-        tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
+        tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
         shell('input keyevent HOME');applied=shot('phone-home',6)
         shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
         shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)');pin(applied)

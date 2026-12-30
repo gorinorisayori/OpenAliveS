@@ -2,6 +2,7 @@
 
 - In the photo editor, **AOD** > **Style** now has **AOD photo**, for a photo that only AOD shows, and **Same as lock**. The home screen already had its own photo under **Launcher**. So all three can be different, or share the lock screen's photo. When waking, the AOD photo fades to the lock screen's while the animation opens.
 - Leave Light, which already has a separate framed photo, now also allows different photos for lock and home. If you had chosen a home photo with another AOD style, it now appears with Leave Light too; tap **Follow Lockscreen** under **Launcher** to go back to the lock screen's photo.
+- Editors that stay open in the background no longer load every change at the same time, which could end the app for lack of memory.
 - Nothing changes until you choose a separate photo. Live wallpapers still use one wallpaper for all three.
 - The owner of the Galaxy A36 confirmed that fingerprint unlock, liquid on the lock screen and the custom colors of samsung.6 work.
 

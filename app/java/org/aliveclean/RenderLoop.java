@@ -164,6 +164,7 @@ final class RenderLoop {
     void visible(boolean value){handler.post(()->{if(visible==value)return;visible=value;updateRenderActivity();});}
     private void updateRenderActivity(){
         boolean active=renderingVisible();
+        if(active&&reloadPending)reloadScene();
         if(vivo!=null)vivo.visible(active);if(cosmic!=null)cosmic.motion().pause();updateCosmicLifecycle();
         if(textureMotion!=null)textureMotion.pause(!active&&mode==0);
         if(motion!=null)motion.pause(!active);if(frameMotion!=null)frameMotion.pause(!active);stopFrames();
@@ -181,8 +182,12 @@ final class RenderLoop {
         // Re-arm once per display-state change, not on every sensor sample.
         stopFrames();pacer.reset();schedule();
     });}
+    private boolean reloadPending;
     void reload(){if(!closed){handler.removeCallbacks(reloadTask);handler.post(reloadTask);}}
-    private void reloadScene(){if(scene==0&&cosmic==null&&vivo==null)return;try{
+    private void reloadScene(){if(scene==0&&cosmic==null&&vivo==null)return;
+        // Editors behind the current page share its draft. They load it when they are shown again, not all at once.
+        if(preview&&!visible){reloadPending=true;return;}
+        reloadPending=false;try{
         SceneOptions options=new SceneOptions(preferences);
         if(cosmic instanceof StereoRenderer&&renderedOptions!=null&&options.cosmic==renderedOptions.cosmic&&options.cosmicKeepLock==renderedOptions.cosmicKeepLock&&options.sameLiveEffects(renderedOptions)){
             ((StereoRenderer)cosmic).configure(options.stereoSensitivity,options.stereoAodAnimation);
@@ -306,7 +311,7 @@ final class RenderLoop {
     }
     private void clearAuxiliary(){homeStaged=false;GLES30.glDeleteTextures(auxiliary.length,auxiliary,0);java.util.Arrays.fill(auxiliary,0);}
     private void init(Surface surface,int w,int h)throws IOException{
-        SceneOptions options=new SceneOptions(preferences);attachedSurface=surface;
+        SceneOptions options=new SceneOptions(preferences);attachedSurface=surface;reloadPending=false;
         width=w;height=h;display=EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] version=new int[2];if(!EGL14.eglInitialize(display,version,0,version,1))throw new IllegalStateException("eglInitialize");
         EGLConfig[] configs=new EGLConfig[1];int[] count=new int[1];
@@ -335,10 +340,15 @@ final class RenderLoop {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_S,GLES30.GL_CLAMP_TO_EDGE);GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D,GLES30.GL_TEXTURE_WRAP_T,GLES30.GL_CLAMP_TO_EDGE);
         if(bitmap.hasAlpha()&&bitmap.isPremultiplied()){
             // getPixels returns straight ARGB; the effect shader performs alpha composition.
-            int w=bitmap.getWidth(),h=bitmap.getHeight();int[] pixels=new int[w*h];bitmap.getPixels(pixels,0,w,0,0,w,h);
+            // In strips: whole copies of the largest pictures take 45 MB of the app's 200 MB heap.
+            int w=bitmap.getWidth(),h=bitmap.getHeight(),strip=Math.min(h,64);int[] pixels=new int[w*strip];
             ByteBuffer rgba=ByteBuffer.allocateDirect(pixels.length*4);
-            for(int p:pixels)rgba.put((byte)(p>>16)).put((byte)(p>>8)).put((byte)p).put((byte)(p>>24));
-            rgba.flip();GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D,0,GLES30.GL_RGBA,w,h,0,GLES30.GL_RGBA,GLES30.GL_UNSIGNED_BYTE,rgba);
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D,0,GLES30.GL_RGBA,w,h,0,GLES30.GL_RGBA,GLES30.GL_UNSIGNED_BYTE,null);
+            for(int y=0;y<h;y+=strip){
+                int rows=Math.min(strip,h-y);bitmap.getPixels(pixels,0,w,0,y,w,rows);rgba.clear();
+                for(int i=0;i<w*rows;i++){int p=pixels[i];rgba.put((byte)(p>>16)).put((byte)(p>>8)).put((byte)p).put((byte)(p>>24));}
+                rgba.flip();GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D,0,0,y,w,rows,GLES30.GL_RGBA,GLES30.GL_UNSIGNED_BYTE,rgba);
+            }
         }else GLUtils.texImage2D(GLES30.GL_TEXTURE_2D,0,bitmap,0);
         return ids[0];
     }
