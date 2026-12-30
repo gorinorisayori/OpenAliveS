@@ -138,6 +138,8 @@ def liquid():
     tap('AOD',wait=5);alike(aod,shot('liquid-aod-again'),middle,'liquid AOD photo after choosing a home photo',6)
     tap('Launcher',wait=5);tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
     shell('input keyevent HOME');pin(shot('liquid-phone-home',6),False)
+    if problems:renderer('liquid with its own photos')
+    if lacking(adb('logcat','-d')):print('moved without ES 3.2');shell('logcat -c')
 def vivo():
     for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
         for attempt in range(4):

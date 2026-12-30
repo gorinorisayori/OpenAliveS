@@ -66,7 +66,8 @@ final class VivoEngineScene implements AutoCloseable {
             for(int i=0;i<2;i++)if(options.ownIndex(i*2)==i)try{
                 Bitmap photo=VivoImages.file(runtime,options.own[i]);
                 try{layer.own(api,render,i,photo,options.ownSlots[i].viewport(),displayP3);}finally{photo.recycle();}
-            }catch(java.io.IOException e){android.util.Log.w("AliveClean","Photo of one screen unavailable",e);}
+                android.util.Log.i("AliveClean","Vivo photo for "+(i==0?"AOD":"home")+" loaded");
+            }catch(java.io.IOException|RuntimeException e){android.util.Log.w("AliveClean","Photo of one screen unavailable",e);}
             layerContract=layer.proxy;Class<?> layerType=api.type("com.android.systemui.plugins.IVAGLayer");
             if(family==VivoOptions.LIQUID){
                 Object config=api.make("D3.a",new Class<?>[0]);
@@ -259,16 +260,16 @@ final class VivoEngineScene implements AutoCloseable {
     }
     void crop(PhotoViewport viewport,boolean finish)throws Exception{
         if(selectPhoto())fade.stop();
+        if(layer.current()>=0){
+            VivoOptions.Slot slot=options.ownSlots[layer.current()];slot.x=viewport.centerX();slot.y=viewport.centerY();slot.zoom=viewport.zoom();
+            layer.ownCrop(viewport);reloadPhoto();invalidate.run();return;
+        }
         layer.crop(viewport);
         if(finish&&family==VivoOptions.LIQUID&&liquidMask!=null){
             liquidWeights(api.call(controller,"getConfig"),viewport);
             api.call(controller,"onGLSurfaceChanged",new Class<?>[]{int.class,int.class},width,height);
         }
         reloadPhoto();
-        if(layer.current()>=0){
-            VivoOptions.Slot slot=options.ownSlots[layer.current()];slot.x=viewport.centerX();slot.y=viewport.centerY();slot.zoom=viewport.zoom();
-            invalidate.run();return;
-        }
         options.x=viewport.centerX();options.y=viewport.centerY();options.zoom=viewport.zoom();
         if(family==VivoOptions.RASTER)for(VivoOptions.Slot slot:options.slots){slot.x=options.x;slot.y=options.y;slot.zoom=options.zoom;}
         invalidate.run();
