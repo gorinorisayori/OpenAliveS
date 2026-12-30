@@ -16,6 +16,9 @@ def shell(command):return adb('shell',command)
 def shot(name,wait=2):
     time.sleep(wait);image=Image.open(io.BytesIO(adb('exec-out','screencap','-p',binary=True))).convert('RGB')
     image.save(OUT/f'{len(shots)+1:02}-{name}.png');shots.append((name,image));print('shot',name,flush=True);return image
+def renderer(name):
+    # What the app itself reported so far, for a picture that is wrong without an error.
+    print('app log',name);print('\n'.join(l[:300] for l in adb('logcat','-d').splitlines() if re.search(r'AliveClean|E AndroidRuntime|FATAL|GL_INVALID|GLConsumer',l))[-6000:],flush=True)
 def nodes():
     for _ in range(4):
         shell('uiautomator dump /sdcard/ui.xml');text=adb('exec-out','cat','/sdcard/ui.xml')
@@ -25,7 +28,7 @@ def nodes():
 def box(n):return tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
 def find(pattern,which=0):
     hits=[n for n in nodes() if re.fullmatch(pattern,n.get('text') or n.get('content-desc') or '',re.I)]
-    return box(hits[which]) if len(hits)>which else None
+    return box(hits[which]) if hits and len(hits)>which else None
 def tap(pattern,which=0,wait=2):
     for _ in range(4):
         b=find(pattern,which)
@@ -56,60 +59,72 @@ def differ(a,b,area,least,what):
     if value<least:problems.append(f'no visible change: {what}')
 def start(activity,extra='',wait=12):shell(f'am start -W -n {PACKAGE}/org.aliveclean.{activity} {extra}');time.sleep(wait)
 
-print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
-# The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
-modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
-for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
-    shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
-    w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
-    if len(set(plain.crop(middle).resize((16,16)).getdata()))<8:problems.append(name+' shows no picture')
-    tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
-    for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Set Sail','Mountain'):
-        tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
-        if effect=='Set Sail':shading()
-    shell('input keyevent BACK');time.sleep(1);tap('Lock screen',wait=0);shot(name+'-waking',0);differ(plain,shot(name+'-lock',3),middle,0,name+' lock (info)')
-    tap('Launcher',wait=3);tap('Special effect');tap('Reeded',wait=7);differ(plain,shot(name+'-launcher'),middle,.5,name+' launcher effect')
-    shell('input keyevent BACK');time.sleep(1)
-    if family!=1:continue
-    tap('Position',wait=5);before=shot('position')
-    slide('Zoom',.6);b=find('Wallpaper preview.*');x,y=(b[0]+b[2])//2,(b[1]+b[3])//2;differ(before,shot('zoomed'),b,2,'zoom')
-    shell(f'input swipe {x} {y} {x+(b[2]-b[0])//3} {y+(b[3]-b[1])//4} 500');placed=shot('dragged')
-    slide('Speed',.05);slide('Bounce',.5);time.sleep(4)
-    tap('Lock',wait=4);lock=shot('position-lock');differ(before,lock,b,0,'lock stays (info)');differ(placed,lock,b,2,'home and lock position')
-    tap('Done',wait=4);tap('Launcher',wait=4);shot('editor-home')
-    tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
-    shell('input keyevent HOME');applied=shot('phone-home',6)
-    shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
-    shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
+def run():
+    global modern
+    print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
+    # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
+    modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
+    # A cold start brings up the applied wallpaper and the editor at once; the liquid has to appear every time.
+    for attempt in range(5):
+        shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity','--ei family 1',14);first=shot(f'cold-{attempt+1}',0);w,h=first.size
+        colors=len(set(first.crop((w//4,h//4,w*3//4,h//2)).resize((16,16)).getdata()));print('cold start',attempt+1,'colors',colors,flush=True)
+        if colors<8:problems.append(f'liquid is blank after cold start {attempt+1}');renderer('cold start')
+    for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
+        shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
+        w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
+        if len(set(plain.crop(middle).resize((16,16)).getdata()))<8:problems.append(name+' shows no picture');renderer(name)
+        tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
+        for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Set Sail','Mountain'):
+            tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
+            if effect=='Set Sail':shading()
+        shell('input keyevent BACK');time.sleep(1);tap('Lock screen',wait=0);shot(name+'-waking',0);differ(plain,shot(name+'-lock',3),middle,0,name+' lock (info)')
+        tap('Launcher',wait=3);tap('Special effect');tap('Reeded',wait=7);differ(plain,shot(name+'-launcher'),middle,.5,name+' launcher effect')
+        shell('input keyevent BACK');time.sleep(1)
+        if family!=1:continue
+        tap('Position',wait=5);before=shot('position')
+        slide('Zoom',.6);b=find('Wallpaper preview.*');x,y=(b[0]+b[2])//2,(b[1]+b[3])//2;differ(before,shot('zoomed'),b,2,'zoom')
+        shell(f'input swipe {x} {y} {x+(b[2]-b[0])//3} {y+(b[3]-b[1])//4} 500');placed=shot('dragged')
+        slide('Speed',.05);slide('Bounce',.5);time.sleep(4)
+        tap('Lock',wait=4);lock=shot('position-lock');differ(before,lock,b,0,'lock stays (info)');differ(placed,lock,b,2,'home and lock position')
+        tap('Done',wait=4);tap('Launcher',wait=4);shot('editor-home')
+        tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
+        shell('input keyevent HOME');applied=shot('phone-home',6)
+        shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
+        shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
+    # The same position for a photo and a live wallpaper with its own mesh and multisampling.
+    start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
+    start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
+    slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
+    start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
+    start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
+    still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');zoomed=shot('live-zoomed')
+    if len(set(zoomed.crop(b).resize((16,16)).getdata()))<8:problems.append('the zoomed live wallpaper is blank')
+    slide('Zoom',.02);tap('Done',wait=3)
+    # The three tabs of a live wallpaper, each with its own effect.
+    start('MainActivity','--ei cosmic_variant 501 --ei scene 1',12);w,h=(plain:=shot('live-lock')).size;middle=(w//4,h//4,w*3//4,h//2)
+    tap('Texture');tap('Reeded|Reeded glass|Frosted|Frosted glass',wait=7);textured=shot('live-lock-texture');differ(plain,textured,middle,.5,'live lock texture');shell('input keyevent BACK');time.sleep(1)
+    tap('AOD',wait=5);original=shot('live-aod');tap('Style')
+    for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy','Meizu original'):
+        tap(effect,wait=7);image=shot('live-'+effect.replace(' ','').lower());differ(original,image,middle,0 if effect=='Meizu original' else 1,'live '+effect)
+    tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
+    tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
+    # The colors belong to the originals as well; their pictures need ES 3.2.
+    for variant,name in ((1,'orb'),(201,'bubbles')):
+        start('MainActivity',f'--ei cosmic_variant {variant} --ei scene 2',10);shot(name);tap('Colors',wait=3);shot(name+'-colors')
+        if not find('Use my own colors'):problems.append('no colors for '+name)
+        shell('input keyevent BACK');time.sleep(1)
+    differ(still,zoomed,b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
+
     # A lock screen with a real PIN: the liquid has to keep moving there.
-    lockarea=(w//5,h*2//5,w*4//5,h*3//5);print(shell('locksettings set-pin 1234'))
+    shell('input keyevent HOME');time.sleep(2);w,h=applied.size;lockarea=(w//5,h*2//5,w*4//5,h*3//5);print(shell('locksettings set-pin 1234'))
     moves('moving-home',lockarea,0);shell('input keyevent SLEEP');time.sleep(8);shell('input keyevent WAKEUP');time.sleep(2)
     print(shell('dumpsys window | grep -iE "isKeyguardShowing|mDreamingLockscreen|mWallpaperTarget|keyguardShowing" | head'))
-    moves('moving-pin-lock',lockarea,.3);shell(f'input swipe {w//2} {h*4//5} {w//2} {h//5} 300');time.sleep(2);shell('input text 1234');shell('input keyevent ENTER');differ(applied,shot('pin-unlocked',3),(w//4,h//3,w*3//4,h*3//5),0,'home after PIN (info)')
+    moves('moving-pin-lock',lockarea,.3);shell(f'input swipe {w//2} {h*4//5} {w//2} {h//5} 300');time.sleep(2);[tap(d,wait=.3) for d in '1234'];tap('Enter|OK',wait=1);differ(applied,shot('pin-unlocked',3),(w//4,h//3,w*3//4,h*3//5),0,'home after PIN (info)')
     print(shell('locksettings clear --old 1234'))
-# The same position for a photo and a live wallpaper with its own mesh and multisampling.
-start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
-start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
-slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
-start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
-start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
-still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');zoomed=shot('live-zoomed')
-if len(set(zoomed.crop(b).resize((16,16)).getdata()))<8:problems.append('the zoomed live wallpaper is blank')
-slide('Zoom',.02);tap('Done',wait=3)
-# The three tabs of a live wallpaper, each with its own effect.
-start('MainActivity','--ei cosmic_variant 501 --ei scene 1',12);w,h=(plain:=shot('live-lock')).size;middle=(w//4,h//4,w*3//4,h//2)
-tap('Texture');tap('Reeded|Reeded glass|Frosted|Frosted glass',wait=7);textured=shot('live-lock-texture');differ(plain,textured,middle,.5,'live lock texture');shell('input keyevent BACK');time.sleep(1)
-tap('AOD',wait=5);original=shot('live-aod');tap('Style')
-for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy','Meizu original'):
-    tap(effect,wait=7);image=shot('live-'+effect.replace(' ','').lower());differ(original,image,middle,0 if effect=='Meizu original' else 1,'live '+effect)
-tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
-tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
-# The colors belong to the originals as well; their pictures need ES 3.2.
-for variant,name in ((1,'orb'),(201,'bubbles')):
-    start('MainActivity',f'--ei cosmic_variant {variant} --ei scene 2',10);shot(name);tap('Colors',wait=3);shot(name+'-colors')
-    if not find('Use my own colors'):problems.append('no colors for '+name)
-    shell('input keyevent BACK');time.sleep(1)
-differ(still,zoomed,b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
+try:run()
+except Exception as error:
+    import traceback
+    traceback.print_exc(file=sys.stdout);problems.append(f'stopped: {error!r}')
 
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]
