@@ -1,7 +1,14 @@
+0.4.44-samsung.9: the photo and position buttons are where you look for them.
+
+- The AOD tab of every photo, Vivo and Meizu wallpaper has an **AOD photo** button next to the animations. The one for the home screen is now called **Home photo**. With a separate photo, the same button offers **Same as lock screen**.
+- **Position** is on all three tabs, no longer only under **Launcher**. It still moves the home screen only.
+- The Vivo editor says below the preview which photo the chosen screen shows.
+- The **AOD**, **Lock** and **Home** pictures on the main page open the Vivo editor if a Vivo wallpaper is applied. Before, they always opened the photo editor, where the Vivo choices are missing.
+
 0.4.44-samsung.8: photos of their own for the Vivo and Meizu live wallpapers.
 
 - **Vivo** (liquid, lenticular, flash card): choose **AOD photo** in the AOD tab and **Home photo** in the Launcher tab. The effect keeps running on each photo, and the photos fade into each other. Every photo has its own zoom and position. With liquid and flash card, the effect covers all of a separate photo, because subject and custom areas belong to the shared one. With lenticular, a separate photo replaces the cover; the other two pictures stay. A tilt video cannot have separate photos.
-- **Meizu live wallpapers**: AOD, lock screen and home screen can each show a photo instead of the live wallpaper, which stays on the others. Choose it with **AOD** > **Style** > **AOD photo**, or with the wallpaper button of the other two tabs. AOD animations, lock textures and launcher effects work on these photos too.
+- **Meizu live wallpapers**: AOD, lock screen and home screen can each show a photo instead of the live wallpaper, which stays on the others. Choose it with the photo or wallpaper button of each tab. AOD animations, lock textures and launcher effects work on these photos too.
 - Only liquid was tested on the emulator. Lenticular, flash card and the Meizu live wallpapers were not. Super wallpapers from Xiaomi are unchanged.
 
 0.4.44-samsung.7: a photo of its own for AOD, lock screen and home screen.

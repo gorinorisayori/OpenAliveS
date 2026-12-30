@@ -48,6 +48,7 @@ final class OfficialEditor implements AutoCloseable {
     private final LinearLayout cosmicControls;
     /** One "Animation" or "Colors" button per tab, for live wallpapers. */
     private final View[] cosmicSettings=new View[3];
+    private final View aodPhotoButton;
     private android.app.Dialog cosmicDialog;
     private final CompoundButton keepLockSwitch;
     private final CompoundButton cosmicAodSwitch,cosmicHomeSwitch;
@@ -130,10 +131,16 @@ final class OfficialEditor implements AutoCloseable {
         TextView reset=new TextView(ui);reset.setText("Restore default (0)");reset.setTextSize(13);reset.setTextColor(0xff70aeff);
         reset.setPadding(dp(16),dp(8),dp(16),dp(8));stereoControls.addView(reset);
         reset.setOnClickListener(v->{if(!busy){stereoSensitivity.setProgress(50);stereoLabel(0);actions.stereoSensitivity(0);}});
-        View positionButton=extraButton("Position");
-        View homeEffect=ui.find(bars[2],"btn_alive_effect");ViewGroup homeButtons=(ViewGroup)homeEffect.getParent();
-        homeButtons.addView(positionButton,homeButtons.indexOfChild(homeEffect)+1);
-        positionButton.setOnClickListener(v->{if(!busy)actions.homePosition();});
+        // On every tab, so that it need not be searched for.
+        for(int i=0;i<3;i++){
+            View position=extraButton("Position");((ImageView)((ViewGroup)position).getChildAt(0)).setImageDrawable(new MoveIcon(dp(24)));
+            ((ViewGroup)ui.find(bars[i],i==0?"aod_style":i==1?"btn_wallpaper_picker":"btn_alive_effect").getParent()).addView(position);
+            position.setOnClickListener(v->{if(!busy)actions.homePosition();});
+        }
+        aodPhotoButton=extraButton("AOD photo");((ImageView)((ViewGroup)aodPhotoButton).getChildAt(0)).setImageDrawable(icon("ic_wallpaper_picker"));
+        ((ViewGroup)ui.find(bars[0],"aod_style").getParent()).addView(aodPhotoButton,0);
+        aodPhotoButton.setOnClickListener(v->{if(!busy)actions.photo();});
+        label(ui.find(bars[2],"btn_image_picker"),"Home photo");
         for(int i=0;i<3;i++){
             View button=cosmicSettings[i]=extraButton("Animation");button.setVisibility(View.GONE);
             ((ViewGroup)ui.find(bars[i],i==0?"aod_style":i==1?"btn_wallpaper_picker":"btn_alive_effect").getParent()).addView(button);
@@ -178,6 +185,11 @@ final class OfficialEditor implements AutoCloseable {
         View button=ui.find(ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null),"btn_alive_texture");
         ((ViewGroup)button.getParent()).removeView(button);
         ((TextView)ui.find(button,"tv_alive_texture")).setText(label);button.setContentDescription(label);return button;
+    }
+    /** The original buttons are a picture with its text below. */
+    private static void label(View button,String text){
+        ViewGroup group=(ViewGroup)button;for(int i=0;i<group.getChildCount();i++)if(group.getChildAt(i) instanceof TextView)((TextView)group.getChildAt(i)).setText(text);
+        button.setContentDescription(text);
     }
     private View colorRow(boolean background){
         String label=background?"Background color":"Main color";
@@ -254,6 +266,7 @@ final class OfficialEditor implements AutoCloseable {
         following.setImageDrawable(icon("ic_wallpaper_picker"));following.setSelected(chosen.followLock);
         // Keep the official photo button but make the shared-photo destination explicit.
         ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(live?"Wallpaper":chosen.lockPhotoLabel());
+        label(aodPhotoButton,!live&&chosen.pairedFrame()?"Frame photo":"AOD photo");
         if(visiblePanel!=null)visiblePanel.refresh();
         fit();
     }

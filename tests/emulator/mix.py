@@ -1,6 +1,6 @@
 """Photo effects over a Vivo wallpaper and the home screen position, on a running emulator with root and the app installed.
 
-Usage: mix.py OUTPUT_DIR [PACKAGE] [vivo|liquid|photos|live]. Fails if the renderer reports an error or a picture stays the same where it has to change.
+Usage: mix.py OUTPUT_DIR [PACKAGE] [vivo|liquid|screens|photos|live]. Fails if the renderer reports an error or a picture stays the same where it has to change.
 Prints one small overview picture as base64 (between SHEET lines), so the result can be judged from the job log alone.
 """
 import base64,io,pathlib,re,subprocess,sys,time
@@ -9,7 +9,7 @@ from PIL import Image,ImageChops,ImageDraw,ImageStat
 
 OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
 PACKAGE=sys.argv[2] if len(sys.argv)>2 else 'org.openalives'
-PARTS=sys.argv[3:] or ['vivo','liquid','photos','live']
+PARTS=sys.argv[3:] or ['vivo','liquid','screens','photos','live']
 shots,problems,stalls=[],[],[]
 def adb(*args,binary=False):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=200);return r.stdout if binary else r.stdout.decode('utf-8','replace')
@@ -104,7 +104,7 @@ def stages():
     start('MainActivity','--ez photo_editor true --ei scene 1',12);w,h=(lock:=shot('own-lock-before')).size;middle=(w//4,h//3,w*3//4,h*3//5);top=(w//4,h//10,w*3//4,h*3//10)
     tap('AOD',wait=5);tap('Style');tap('Light Start',wait=8);shared=shot('own-aod-shared');tap('AOD photo',wait=3);pick(3);aod=shot('own-aod',5);shell('input keyevent BACK') if find('Same as lock') else None;tap('Style',wait=4);own=shot('own-aod-choices');differ(shared,own,top,.6,'AOD photo of its own');shell('input keyevent BACK');time.sleep(2)
     tap('Lock screen|Lock',wait=0);shot('own-waking',0);alike(lock,shot('own-lock',4),middle,'lock photo after choosing an AOD photo')
-    tap('Launcher',wait=5);tap('Wallpaper',wait=3);pick(9);home=shot('own-home',3);differ(lock,home,middle,3,'home photo of its own')
+    tap('Launcher',wait=5);tap('Home photo',wait=3);pick(9);home=shot('own-home',3);differ(lock,home,middle,3,'home photo of its own')
     tap('Lock screen|Lock',wait=5);alike(lock,shot('own-lock-again'),middle,'lock photo after choosing a home photo')
     tap('AOD',wait=6);alike(aod,shot('own-aod-again'),top,'AOD photo after choosing a home photo',.4)
     tap('Launcher',wait=5);tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
@@ -120,7 +120,7 @@ def run():
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
     # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
     modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
-    for part in PARTS:{'vivo':vivo,'liquid':liquid,'photos':photos,'live':live}[part]()
+    for part in PARTS:{'vivo':vivo,'liquid':liquid,'screens':screens,'photos':photos,'live':live}[part]()
 def liquid():
     # A photo of its own for AOD and home screen under the liquid effect; first in the editor, then applied.
     for attempt in range(4):
@@ -139,6 +139,30 @@ def liquid():
     tap('Launcher',wait=5);tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
     shell('input keyevent HOME');pin(shot('liquid-phone-home',6),False)
     if problems:renderer('liquid with its own photos')
+    if lacking(adb('logcat','-d')):print('moved without ES 3.2');shell('logcat -c')
+def screens():
+    # Every tab of every editor on a screen like the Galaxy A36's, with larger text: all buttons there, whole, and in reach.
+    shell('wm size 1080x2340; wm density 450; settings put system font_scale 1.15');time.sleep(6)
+    def tab(editor,name,wanted):
+        tap({'aod':'AOD','lock':'Lock screen|Lock','home':'Launcher'}[name],wait=4);shot(editor+'-'+name);seen=nodes()
+        for label in wanted:
+            hits=[box(n) for n in seen if re.fullmatch(label,n.get('text') or '',re.I)];b=hits[-1] if hits else None
+            whole=b and b[0]>=0 and b[2]<=1080 and b[3]<=2340 and b[2]-b[0]>40 and b[3]-b[1]>20
+            print('BUTTON',editor,name,label,b);whole or problems.append(f'{editor} {name}: no whole button {label}')
+    try:
+        for editor,command in (('photo','--ez photo_editor true --ei scene 1'),('live','--ei cosmic_variant 501 --ei scene 1')):
+            start('MainActivity',command,12)
+            tab(editor,'aod',['AOD photo','Style','Position']);tab(editor,'lock',['Wallpaper|.*photo','Texture','Position']);tab(editor,'home',['Home photo','Special effect','Position'])
+        start('VivoEditorActivity','--ei family 2',12)
+        tab('lenticular','aod',['AOD photo','AOD animation','Position']);tab('lenticular','lock',['Texture','Position']);tab('lenticular','home',['Home photo','Special effect','Position'])
+        start('VivoEditorActivity','--ei family 1',20)
+        tab('liquid','home',['Home photo','Special effect','Position']);tab('liquid','lock',['Wallpaper','Texture','Position']);tab('liquid','aod',['AOD photo','AOD animation','Position'])
+        tap('Position',wait=5);shot('position-from-aod');tap('Done',wait=4)
+        # From the home page back to the applied liquid wallpaper, not to the photo editor.
+        tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
+        start('HomeActivity','',10);shot('home-page');tap('AOD preview|AOD',wait=20);shot('home-page-aod')
+        if not find('AOD animation'):problems.append('the AOD card does not open the applied liquid wallpaper')
+    finally:shell('wm size reset; wm density reset; settings put system font_scale 1.0')
     if lacking(adb('logcat','-d')):print('moved without ES 3.2');shell('logcat -c')
 def vivo():
     for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:

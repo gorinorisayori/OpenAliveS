@@ -85,7 +85,10 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
             }).show();
             return;
         }
-        editor.dialogs.choices(title,new String[]{"Meizu static wallpapers","Choose a photo"},(dialog,which)->photoSource(which)).show();
+        boolean separate=mode==0?!chosen.pairedFrame()&&chosen.ownAodPhoto():mode==2&&chosen.ownHomePhoto();
+        editor.dialogs.choices(title,separate?new String[]{"Meizu static wallpapers","Choose a photo","Same as lock screen"}:new String[]{"Meizu static wallpapers","Choose a photo"},(dialog,which)->{
+            if(which==2){draft.edit().putBoolean(mode==0?"aod_follow_lock":"home_follow_lock",true).apply();showScene();}else photoSource(which);
+        }).show();
     }
     private void photoSource(int which){
         if(which==0)WallpaperLibrary.show(this,editor.dialogs,asset->importImage(()->getAssets().open(asset)));

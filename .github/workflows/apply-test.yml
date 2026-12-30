@@ -30,7 +30,7 @@ jobs:
         # The 36.1 and 37.0 images do not run reliably on these machines.
         api: ['35']
         # Each part has an emulator of its own, so together they take as long as the slowest one.
-        part: ${{ fromJSON(inputs.parts || inputs.artifact != '' && '["apply","vivo","liquid","photos","live"]' || '["apply"]') }}
+        part: ${{ fromJSON(inputs.parts || inputs.artifact != '' && '["apply","vivo","liquid","screens","photos","live"]' || '["apply"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

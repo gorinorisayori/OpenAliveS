@@ -138,6 +138,9 @@ public final class HomeActivity extends Activity {
         if(!changed)throw new IllegalStateException("Missing original layout anchor");
     }
     private void openEditor(int mode,boolean photo){
+        // The cards show the applied wallpaper; the photo editor would replace a Vivo one.
+        VivoOptions vivo=photo?null:new SceneOptions(getSharedPreferences(SceneOptions.APPLIED,0)).vivo;
+        if(vivo!=null){startActivity(new Intent(this,VivoEditorActivity.class).putExtra("family",vivo.family).putExtra("scene",mode));return;}
         Intent intent=new Intent(this,MainActivity.class).putExtra("scene",mode);
         if(photo)intent.putExtra("photo_editor",true);startActivity(intent);
     }

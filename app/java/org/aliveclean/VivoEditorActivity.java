@@ -27,7 +27,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     private boolean busy,resumed;
     private int mode=1;
     private final TextView[] sceneTabs=new TextView[3];
-    private TextView effectButton,positionButton,photoButton,wallpaperLabel;
+    private TextView effectButton,photoButton,wallpaperLabel,hint;
     // Titles as in the photo editor, so both work the same way.
     private static final String[] SCENES={"AOD","Lock screen","Launcher"},EFFECTS={"AOD animation","Texture","Special effect"};
     private ApplyCheck applyCheck;
@@ -52,6 +52,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         if(state!=null){applyCheck.restore(state);pendingMedia=state.getParcelable("pendingMedia");pendingMediaRequest=state.getInt("pendingMediaRequest");}
         if(options==null||options.family!=family)options=new VivoOptions(family);
         if(state==null){
+            mode=Math.max(0,Math.min(2,getIntent().getIntExtra("scene",1)));
             SceneOptions applied=new SceneOptions(getSharedPreferences(SceneOptions.APPLIED,0));applied.save(getSharedPreferences(SceneOptions.DRAFT,0));
             if(applied.vivo==null||applied.vivo.family!=family)SceneOptions.resetPosition(getSharedPreferences(SceneOptions.DRAFT,0).edit()).apply();
         }else mode=state.getInt("mode",1);
@@ -78,7 +79,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         TextView reset=ui.text("Reset",13);reset.setBackground(ui.capsule());FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(ui.dp(56),ui.dp(30),Gravity.BOTTOM|Gravity.END);rp.setMargins(0,0,ui.dp(12),ui.dp(12));frame.addView(reset,rp);
         reset.setOnClickListener(v->{crop.reset();updateCrop();if(renderer!=null)renderer.vivoCropNow(crop.centerX(),crop.centerY(),crop.zoom());saveDraft();});
         if(options.family==VivoOptions.RASTER)reset.setVisibility(View.GONE);
-        TextView hint=ui.text("Pinch to zoom or move the wallpaper",12);hint.setTextColor(0xffbdbdbd);column.addView(hint,new LinearLayout.LayoutParams(-1,ui.dp(28)));
+        hint=ui.text("",12);hint.setTextColor(0xffbdbdbd);column.addView(hint,new LinearLayout.LayoutParams(-1,ui.dp(28)));
         if(options.family==VivoOptions.RASTER)rasterMediaButtons(column);
         else {
             LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER);column.addView(footer,new LinearLayout.LayoutParams(-1,ui.dp(98)));
@@ -91,21 +92,28 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     private void show(int scene,boolean animate){
         mode=scene;renderer.mode(scene,animate);
         for(int i=0;i<3;i++){sceneTabs[i].setTextColor(i==scene?0xff70aeff:0xff9a9a9a);sceneTabs[i].setSelected(i==scene);}
-        effectButton.setText(EFFECTS[scene]);positionButton.setVisibility(scene==2?View.VISIBLE:View.GONE);
+        effectButton.setText(EFFECTS[scene]);
         String photo=scene==0?"AOD photo":scene==1?"Wallpaper":"Home photo";
         photoButton.setText(photo);if(wallpaperLabel!=null)wallpaperLabel.setText(photo);
         // The three pictures of the lenticular effect have their own buttons, which stay the lock screen's.
         photoButton.setVisibility(options.family==VivoOptions.RASTER&&options.video.isEmpty()&&scene!=1?View.VISIBLE:View.GONE);
-        configureCrop();
+        showSource();configureCrop();
+    }
+    /** Says which photo the chosen screen shows, and that it can have another one. */
+    private void showSource(){
+        if(hint==null)return;boolean own=options.ownIndex(mode)>=0,movable=options.family!=VivoOptions.RASTER;
+        hint.setText(mode==1||own?(own?mode==0?"AOD has its own photo":"Home has its own photo":"Lock screen")+(movable?" · pinch or drag to move it":"")
+            :"Same as lock screen · tap "+(mode==0?"AOD photo":"Home photo")+" to change");
     }
     /** The options of the chosen screen. Wallpaper and motion settings above them belong to all three. */
     private void screenButtons(LinearLayout parent){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);parent.addView(row,new LinearLayout.LayoutParams(-1,ui.dp(48)));
-        effectButton=ui.text("",14);positionButton=ui.text("Position",14);photoButton=ui.text("",14);
+        boolean raster=options.family==VivoOptions.RASTER;effectButton=ui.text("",14);photoButton=ui.text("",14);TextView position=ui.text("Position",14);
         photoButton.setOnClickListener(v->showWallpaperChoices());
-        effectButton.setOnClickListener(v->{if(!busy)showEffects();});positionButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,HomePositionActivity.class));});
-        for(TextView b:new TextView[]{photoButton,effectButton,positionButton}){
-            b.setBackground(ui.capsule());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ui.dp(options.family==VivoOptions.RASTER?100:140),ui.dp(38));lp.setMargins(ui.dp(4),0,ui.dp(4),0);row.addView(b,lp);
+        effectButton.setOnClickListener(v->{if(!busy)showEffects();});position.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,HomePositionActivity.class));});
+        for(TextView b:new TextView[]{photoButton,effectButton,position}){
+            b.setBackground(ui.capsule());b.setMaxLines(1);b.setPadding(ui.dp(6),0,ui.dp(6),0);b.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            LinearLayout.LayoutParams lp=raster?new LinearLayout.LayoutParams(0,ui.dp(38),1):new LinearLayout.LayoutParams(ui.dp(140),ui.dp(38));lp.setMargins(ui.dp(4),0,ui.dp(4),0);row.addView(b,lp);
         }
     }
     private void showEffects(){
@@ -174,7 +182,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         crop.dimensions(imageWidth,imageHeight,preview.getWidth(),preview.getHeight());crop.restore(options.x,options.y,options.zoom);}
     private void saveDraft(){
         if(options==null)return;
-        updateSlotDetails();
+        updateSlotDetails();if(ui!=null)showSource();
         getSharedPreferences("vivo.editor",0).edit().putString("family."+options.family,options.json()).apply();
         getSharedPreferences(SceneOptions.DRAFT,0).edit().putString("vivo",options.json()).putInt("cosmic",0).putInt("aod",101).putInt("lock",0).putInt("home",6).apply();
     }
