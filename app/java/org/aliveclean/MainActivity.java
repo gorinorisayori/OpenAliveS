@@ -52,6 +52,9 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 @Override public void apply(){applyDraft();}
                 @Override public void keepLock(boolean value){draft.edit().putBoolean("cosmic_keep_lock",value).apply();showScene();}
                 @Override public void continuous(String key,boolean value){draft.edit().putBoolean(key,value).apply();showScene();}
+                @Override public void useColors(boolean value){
+                    int variant=draft.getInt("cosmic",0);draft.edit().putInt(CustomColors.bubbles(variant)?"bubble_tint":"orb_tint",value?variant:0).apply();showScene();
+                }
                 @Override public void customColor(String key,int value){draft.edit().putInt(key,value).apply();if(editor!=null)editor.customColors(new SceneOptions(draft));}
                 @Override public void homePosition(){startActivity(new Intent(MainActivity.this,HomePositionActivity.class));}
                 @Override public void stereoSensitivity(int value){draft.edit().putInt("stereo_sensitivity",value).apply();}

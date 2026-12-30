@@ -42,6 +42,15 @@ def shading():
     stat=ImageStat.Stat(ball);print('DIFF glass ball',shots[-1][0],'mean',[round(v) for v in stat.mean[:3]],'spread',[round(v,1) for v in stat.stddev[:3]],'grid',[p[:3] for p in ball.resize((3,3)).getdata()])
     flat=max(stat.stddev[:3])<4;harsh=sum(max(p[:3])>253 and min(p[:3])<2 for p in ball.getdata())>32
     if flat or harsh:problems.append(f'{shots[-1][0]}: the glass ball has '+('one flat color' if flat else 'only extreme colors'))
+def moves(name,area,least,wait=1.2):
+    # Whether the picture changes by itself or after a swipe: once untouched, once after swiping, once after tilting.
+    x,y=(area[0]+area[2])//2,(area[1]+area[3])//2;reach=(area[2]-area[0])//2
+    first=shot(name,3);still=shot(name+'-still',wait);differ(first,still,area,0,name+' untouched (info)')
+    for _ in range(2):shell(f'input swipe {x-reach} {y} {x+reach} {y} 250')
+    differ(still,touched:=shot(name+'-touched',0),area,0,name+' after touch (info)')
+    adb('emu','sensor','set','acceleration','6:7:3');time.sleep(.3);adb('emu','sensor','set','acceleration','-6:7:3');time.sleep(.3)
+    differ(touched,shot(name+'-tilted',0),area,least,name+' after tilt');adb('emu','sensor','set','acceleration','0:9.8:0')
+    print('touch windows',name,[l.strip()[:300] for l in shell('dumpsys input').splitlines() if 'WALLPAPER' in l][:6]);print(shell('dumpsys sensorservice | grep -i -A3 openalives | head -30'))
 def differ(a,b,area,least,what):
     value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'DIFF {what}: {value:.1f}',flush=True)
     if value<least:problems.append(f'no visible change: {what}')
@@ -72,6 +81,12 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     shell('input keyevent HOME');applied=shot('phone-home',6)
     shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
     shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
+    # A lock screen with a real PIN: the liquid has to keep moving there.
+    lockarea=(w//5,h*2//5,w*4//5,h*3//5);print(shell('locksettings set-pin 1234'))
+    moves('moving-home',lockarea,0);shell('input keyevent SLEEP');time.sleep(8);shell('input keyevent WAKEUP');time.sleep(2)
+    print(shell('dumpsys window | grep -iE "isKeyguardShowing|mDreamingLockscreen|mWallpaperTarget|keyguardShowing" | head'))
+    moves('moving-pin-lock',lockarea,.3);shell(f'input swipe {w//2} {h*4//5} {w//2} {h//5} 300');time.sleep(2);shell('input text 1234');shell('input keyevent ENTER');shot('pin-unlocked',3)
+    print(shell('locksettings clear --old 1234'))
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
 start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
 start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
@@ -80,6 +95,20 @@ start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradi
 start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
 still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');zoomed=shot('live-zoomed')
 if len(set(zoomed.crop(b).resize((16,16)).getdata()))<8:problems.append('the zoomed live wallpaper is blank')
+slide('Zoom',.02);tap('Done',wait=3)
+# The three tabs of a live wallpaper, each with its own effect.
+start('MainActivity','--ei cosmic_variant 501 --ei scene 1',12);w,h=(plain:=shot('live-lock')).size;middle=(w//4,h//4,w*3//4,h//2)
+tap('Texture');tap('Reeded|Reeded glass|Frosted|Frosted glass',wait=7);textured=shot('live-lock-texture');differ(plain,textured,middle,.5,'live lock texture');shell('input keyevent BACK');time.sleep(1)
+tap('AOD',wait=5);original=shot('live-aod');tap('Style')
+for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy','Meizu original'):
+    tap(effect,wait=7);image=shot('live-'+effect.replace(' ','').lower());differ(original,image,middle,0 if effect=='Meizu original' else 1,'live '+effect)
+tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
+tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
+# The colors belong to the originals as well; their pictures need ES 3.2.
+for variant,name in ((1,'orb'),(201,'bubbles')):
+    start('MainActivity',f'--ei cosmic_variant {variant} --ei scene 2',10);shot(name);tap('Colors',wait=3);shot(name+'-colors')
+    if not find('Use my own colors'):problems.append('no colors for '+name)
+    shell('input keyevent BACK');time.sleep(1)
 differ(still,zoomed,b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
 
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)

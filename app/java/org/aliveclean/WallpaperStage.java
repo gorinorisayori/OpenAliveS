@@ -64,12 +64,14 @@ final class WallpaperStage implements AutoCloseable {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,layerFramebuffer[0]);
     }
     /** Shows what was drawn since begin() on the window, cropped. */
-    void end(float[] rect){
+    void end(float[] rect){resolve(0);draw(0,textures[0],rect[2],rect[3],rect[0],1-rect[1]-rect[3]);}
+    /** What was drawn since begin(), cropped, as a texture that reads like an uploaded bitmap. Slot 1 is free: only photos have a second one. */
+    int layer(float[] rect){resolve(1);draw(framebuffers[0],textures[1],rect[2],-rect[3],rect[0],1-rect[1]);return textures[0];}
+    private void resolve(int slot){
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST);GLES30.glDisable(GLES30.GL_BLEND);GLES30.glDisable(GLES30.GL_DEPTH_TEST);GLES30.glDisable(GLES30.GL_CULL_FACE);
         GLES30.glColorMask(true,true,true,true);
-        GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER,layerFramebuffer[0]);GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,framebuffers[0]);
+        GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER,layerFramebuffer[0]);GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,framebuffers[slot]);
         GLES30.glBlitFramebuffer(0,0,width,height,0,0,width,height,GLES30.GL_COLOR_BUFFER_BIT,GLES30.GL_NEAREST);
-        draw(0,textures[0],rect[2],rect[3],rect[0],1-rect[1]-rect[3]);
     }
     /** Keeps the frame just drawn to the window, before it is swapped. */
     void capture(){

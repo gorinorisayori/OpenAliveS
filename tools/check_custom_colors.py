@@ -87,8 +87,8 @@ def check_scene(result, offsets, color, label):
 
 
 def main():
-    layouts = [(f'bubbles {v}', bubbles(v), *BUBBLES) for v in range(201, 206)]
-    layouts += [(f'orb {n}', orb(n), *ORB) for n in ('1', '1_dark')]
+    layouts = [(f'bubbles {v}', bubbles(v), *BUBBLES) for n in range(201, 206) for v in (n, f'{n}_dark')]
+    layouts += [(f'orb {n}{dark}', orb(f'{n}{dark}'), *ORB) for n in (1, 3, 4, *range(6, 20)) for dark in ('', '_dark')]
     labels, jobs = [], []
     for label, states, first, body, second in layouts:
         for a in CHOICES:

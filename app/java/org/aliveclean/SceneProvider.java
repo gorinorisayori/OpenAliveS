@@ -19,7 +19,8 @@ public final class SceneProvider extends ContentProvider {
             NotificationOptions.export(c,result);
             if("connect".equals(method))result.putBinder("channel",SceneChannel.connect(c,extras==null?null:extras.getBinder("owner"),extras==null?0:extras.getInt("clock_api",0),extras==null?null:extras.getString("clock_error"),extras==null?null:extras.getBinder("clock_feedback")));
             SceneOptions options=new SceneOptions(c.getSharedPreferences(SceneOptions.APPLIED,0));
-            result.putInt("aod",options.aod);
+            // The clock follows an AOD effect over a live wallpaper as it does over a photo.
+            result.putInt("aod",options.vivo==null&&options.cosmic!=0&&options.liveAod>0?options.liveAod:options.aod);
             result.putBoolean("vivo_wallpaper",options.vivo!=null);
             boolean continuous=options.vivo!=null?options.vivo.animateInAod():options.cosmic>=501&&options.cosmic<=503?options.stereoAodAnimation:options.cosmic!=0?options.cosmicContinuousAod:options.aod==0&&options.sailContinuousAod;
             result.putBoolean("continuous_aod",continuous);

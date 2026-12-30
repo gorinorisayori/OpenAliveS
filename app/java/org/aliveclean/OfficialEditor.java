@@ -25,6 +25,8 @@ final class OfficialEditor implements AutoCloseable {
         default void stereoSensitivity(int value){}
         default void homePosition(){}
         default void customColor(String key,int value){}
+        /** Chosen colors on an original orb or bubble wallpaper, or its own. */
+        default void useColors(boolean value){}
     }
     private final Activity activity;
     private final OfficialUi ui;
@@ -44,13 +46,15 @@ final class OfficialEditor implements AutoCloseable {
     private boolean selecting,busy,closed;
     private Panel visiblePanel;
     private final LinearLayout cosmicControls;
-    private final View cosmicSettings;
+    /** One "Animation" or "Colors" button per tab, for live wallpapers. */
+    private final View[] cosmicSettings=new View[3];
     private android.app.Dialog cosmicDialog;
     private final CompoundButton keepLockSwitch;
     private final CompoundButton cosmicAodSwitch,cosmicHomeSwitch;
     private final CompoundButton stereoAodSwitch;
     private final LinearLayout stereoControls,colorControls;
     private final View[] colorSamples=new View[2];
+    private final CompoundButton colorSwitch;
     private final TextView stereoSensitivityLabel;
     private final SeekBar stereoSensitivity;
     private boolean bindingKeepLock;
@@ -96,6 +100,8 @@ final class OfficialEditor implements AutoCloseable {
         cosmicControls=new LinearLayout(activity);cosmicControls.setOrientation(LinearLayout.VERTICAL);
         colorControls=new LinearLayout(activity);colorControls.setOrientation(LinearLayout.VERTICAL);
         cosmicControls.addView(colorControls,new LinearLayout.LayoutParams(-1,-2));
+        colorSwitch=toggle(colorControls,"Use my own colors");
+        colorSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null)actions.useColors(checked);});
         colorSamples[0]=colorRow(false);colorSamples[1]=colorRow(true);
         keepLockSwitch=toggle(cosmicControls,"Keep the lock effect on home");
         cosmicAodSwitch=toggle(cosmicControls,"Keep AOD animation playing");
@@ -124,26 +130,19 @@ final class OfficialEditor implements AutoCloseable {
         TextView reset=new TextView(ui);reset.setText("Restore default (0)");reset.setTextSize(13);reset.setTextColor(0xff70aeff);
         reset.setPadding(dp(16),dp(8),dp(16),dp(8));stereoControls.addView(reset);
         reset.setOnClickListener(v->{if(!busy){stereoSensitivity.setProgress(50);stereoLabel(0);actions.stereoSensitivity(0);}});
-        TextView position=new TextView(ui);position.setText("Home screen position  ›");position.setTextColor(-1);position.setTextSize(15);
-        position.setPadding(dp(16),dp(14),dp(16),dp(14));cosmicControls.addView(position);
-        position.setOnClickListener(v->{if(busy)return;if(cosmicDialog!=null)cosmicDialog.dismiss();actions.homePosition();});
-        View positionBar=ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null),positionButton=ui.find(positionBar,"btn_alive_texture");
-        ((ViewGroup)positionButton.getParent()).removeView(positionButton);
-        ((TextView)ui.find(positionButton,"tv_alive_texture")).setText("Position");
+        View positionButton=extraButton("Position");
         View homeEffect=ui.find(bars[2],"btn_alive_effect");ViewGroup homeButtons=(ViewGroup)homeEffect.getParent();
         homeButtons.addView(positionButton,homeButtons.indexOfChild(homeEffect)+1);
         positionButton.setOnClickListener(v->{if(!busy)actions.homePosition();});
-        View settingsBar=ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null);
-        cosmicSettings=ui.find(settingsBar,"btn_alive_texture");
-        ((ViewGroup)cosmicSettings.getParent()).removeView(cosmicSettings);
-        ((TextView)ui.find(cosmicSettings,"tv_alive_texture")).setText("Animation");
-        ((FrameLayout)find("fl_button_container")).addView(cosmicSettings,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
-        cosmicSettings.setVisibility(View.GONE);
-        cosmicSettings.setOnClickListener(v->{
-            if(busy)return;
-            if(cosmicControls.getParent()!=null)((ViewGroup)cosmicControls.getParent()).removeView(cosmicControls);
-            cosmicDialog=dialogs.content(options!=null&&CustomColors.custom(options.cosmic)?"Colors & animation":"Animation",cosmicControls);cosmicDialog.show();
-        });
+        for(int i=0;i<3;i++){
+            View button=cosmicSettings[i]=extraButton("Animation");button.setVisibility(View.GONE);
+            ((ViewGroup)ui.find(bars[i],i==0?"aod_style":i==1?"btn_wallpaper_picker":"btn_alive_effect").getParent()).addView(button);
+            button.setOnClickListener(v->{
+                if(busy)return;
+                if(cosmicControls.getParent()!=null)((ViewGroup)cosmicControls.getParent()).removeView(cosmicControls);
+                cosmicDialog=dialogs.content(options!=null&&CustomColors.colorable(options.cosmic)?"Colors & animation":"Animation",cosmicControls);cosmicDialog.show();
+            });
+        }
         keepLockSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.keepLock(checked);});
         cosmicAodSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.continuous("cosmic_continuous_aod",checked);});
         cosmicHomeSwitch.setOnCheckedChangeListener((button,checked)->{if(!bindingKeepLock&&!busy&&options!=null&&options.cosmic!=0)actions.continuous("cosmic_continuous_home",checked);});
@@ -174,6 +173,12 @@ final class OfficialEditor implements AutoCloseable {
     }
 
     private View find(String name){return ui.find(root,name);}
+    /** Another button in the look of the original ones, not yet in a bar. */
+    private View extraButton(String label){
+        View button=ui.find(ui.inflate("editor_lockscreen_button_photo_wp_legacy_sysui",null),"btn_alive_texture");
+        ((ViewGroup)button.getParent()).removeView(button);
+        ((TextView)ui.find(button,"tv_alive_texture")).setText(label);button.setContentDescription(label);return button;
+    }
     private View colorRow(boolean background){
         String label=background?"Background color":"Main color";
         LinearLayout row=new LinearLayout(activity);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(16),0,dp(16),0);
@@ -182,7 +187,8 @@ final class OfficialEditor implements AutoCloseable {
         row.setContentDescription(label);colorControls.addView(row,new LinearLayout.LayoutParams(-1,dp(52)));
         row.setOnClickListener(v->{
             if(busy||options==null)return;
-            final String key=(options.cosmic==CustomColors.ORB?"orb_":"bubble_")+(background?"background":"color");
+            if(!options.colored())actions.useColors(true);
+            final String key=(CustomColors.bubbles(options.cosmic)?"bubble_":"orb_")+(background?"background":"color");
             if(cosmicDialog!=null)cosmicDialog.dismiss(); // Two stacked dialogs would hide the preview.
             ColorPicker.show(ui,dialogs,label,background?options.customBackground():options.customColor(),
                     color->{if(!closed)actions.customColor(key,color);});
@@ -222,14 +228,16 @@ final class OfficialEditor implements AutoCloseable {
             Object tab=call(tabs,"h",new Class<?>[]{int.class},mode);
             call(tabs,"l",new Class<?>[]{tab.getClass(),boolean.class},tab,true);
         }finally{selecting=false;}
-        for(int i=0;i<3;i++)bars[i].setVisibility(chosen.cosmic==0&&i==mode?View.VISIBLE:View.GONE);
-        if(chosen.cosmic!=0)closePanel();
-        cosmicSettings.setVisibility(chosen.cosmic!=0?View.VISIBLE:View.GONE);cosmicSettings.setEnabled(!busy);
+        for(int i=0;i<3;i++)bars[i].setVisibility(i==mode?View.VISIBLE:View.GONE);
+        boolean live=chosen.cosmic!=0,colorable=CustomColors.colorable(chosen.cosmic);
+        for(View button:cosmicSettings){
+            String label=colorable?"Colors":"Animation";
+            button.setVisibility(live?View.VISIBLE:View.GONE);((TextView)ui.find(button,"tv_alive_texture")).setText(label);button.setContentDescription(label);
+        }
         bindingKeepLock=true;keepLockSwitch.setChecked(chosen.cosmicKeepLock);
         cosmicAodSwitch.setChecked(chosen.cosmicContinuousAod);cosmicHomeSwitch.setChecked(chosen.cosmicContinuousHome);
-        boolean customized=CustomColors.custom(chosen.cosmic);
-        colorControls.setVisibility(customized?View.VISIBLE:View.GONE);customColors(chosen);
-        ((TextView)ui.find(cosmicSettings,"tv_alive_texture")).setText(customized?"Colors":"Animation");
+        colorControls.setVisibility(colorable?View.VISIBLE:View.GONE);customColors(chosen);
+        ((View)colorSwitch.getParent()).setVisibility(CustomColors.custom(chosen.cosmic)?View.GONE:View.VISIBLE);colorSwitch.setChecked(chosen.colored());
         boolean video=chosen.cosmic>=401&&chosen.cosmic<=403,stereo=chosen.cosmic>=501&&chosen.cosmic<=503;
         ((View)keepLockSwitch.getParent()).setVisibility(video?View.GONE:View.VISIBLE);
         ((View)cosmicAodSwitch.getParent()).setVisibility(stereo?View.GONE:View.VISIBLE);
@@ -240,13 +248,10 @@ final class OfficialEditor implements AutoCloseable {
         bindingKeepLock=false;setEnabled(cosmicControls,!busy);
         apply.setEnabled(!busy);
         for(View bar:bars)setEnabled(bar,!busy);
-        clock.scene(chosen.aod==1&&mode==0);
+        clock.scene((live?chosen.liveAod:chosen.aod)==1&&mode==0);
         ui.find(bars[2],"btn_following_lockscreen").setVisibility(chosen.pairedFrame()||chosen.cosmic!=0?View.GONE:View.VISIBLE);
         ImageView following=(ImageView)ui.find(bars[2],"iv_following_lockscreen");
         following.setImageDrawable(ui.getDrawable(ui.id("drawable","ic_wallpaper_picker")));following.setSelected(chosen.followLock);
-        ui.find(bars[1],"btn_alive_texture").setVisibility(chosen.cosmic==0?View.VISIBLE:View.GONE);
-        ui.find(bars[2],"btn_alive_effect").setVisibility(chosen.cosmic==0?View.VISIBLE:View.GONE);
-        ui.find(bars[2],"split_line").setVisibility(chosen.cosmic==0?View.VISIBLE:View.GONE);
         // Keep the official photo button but make the shared-photo destination explicit.
         ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(chosen.pairedFrame()?"Lock & home photo":"Wallpaper");
         if(visiblePanel!=null)visiblePanel.refresh();
@@ -332,7 +337,9 @@ final class OfficialEditor implements AutoCloseable {
             if(aod){sailControls.setVisibility(options.cosmic==0&&options.aod==0?View.VISIBLE:View.GONE);bindingSail=true;sailSwitch.setChecked(options.sailContinuousAod);bindingSail=false;sailSwitch.setEnabled(!busy);}
             ((TextView)ui.find(container,"tv_title")).setText(aod?"AOD":mode==1?"Texture":"Effects");
             if(aod){
-                if(options.pairedFrame()){
+                // With a live wallpaper there is no photo to change, and its own AOD takes the place of the full-screen photo.
+                if(options.cosmic!=0)choices.add(new Choice(-1,"Meizu original","alive_photo_wallpaper_aod_fullscreen.png"));
+                else if(options.pairedFrame()){
                     choices.add(new Choice(-10,"Frame photo","ic_wallpaper_picker"));
                     choices.add(new Choice(-11,"Framing","ic_wallpaper_texture_btn_icon"));
                     choices.add(new Choice(-12,"Sakura example","alive_photo_wallpaper_aod_leave_light.png"));
@@ -343,7 +350,7 @@ final class OfficialEditor implements AutoCloseable {
                 choices.add(new Choice(3,"Light Start","alive_photo_wallpaper_aod_light_start.png"));
                 choices.add(new Choice(4,"Mountain","alive_photo_wallpaper_aod_mountain.png"));
                 choices.add(new Choice(5,"Galaxy","alive_photo_wallpaper_aod_galaxy.png"));
-                choices.add(new Choice(101,"Full-screen AOD","alive_photo_wallpaper_aod_fullscreen.png"));
+                if(options.cosmic==0)choices.add(new Choice(101,"Full-screen AOD","alive_photo_wallpaper_aod_fullscreen.png"));
             }else if(mode==1){
                 choices.add(new Choice(0,"None","alive_photo_wallpaper_lockscreen_source.png"));
                 choices.add(new Choice(1,"Reeded","alive_photo_wallpaper_lockscreen_straight_line.png"));
@@ -377,12 +384,13 @@ final class OfficialEditor implements AutoCloseable {
         }
         @Override public void onBindViewHolder(Cell cell,int position){
             Choice choice=panel.choices.get(position);View view=cell.itemView;
-            int selected=panel.aod?options.aod:mode==1?options.lock:options.home;
-            view.setSelected(choice.value>=0&&choice.value==selected&&options.cosmic==0);
+            boolean live=options.cosmic!=0;
+            int selected=panel.aod?live?options.liveAod:options.aod:mode==1?live?options.liveLock:options.lock:live?options.liveHome:options.home;
+            view.setSelected(choice.value>=-1&&choice.value==selected);
             view.setEnabled(!busy);view.setAlpha(busy?.5f:1);view.setFocusable(true);
             view.setContentDescription(choice.title+(view.isSelected()?", selected":""));
             TextView label=(TextView)ui.find(view,"tv_label");label.setText(choice.title);label.setTextColor(-1);
-            if(panel.aod)ui.find(view,"iv_arrow_right").setVisibility(choice.value<0?View.VISIBLE:View.GONE);
+            if(panel.aod)ui.find(view,"iv_arrow_right").setVisibility(choice.value<-1?View.VISIBLE:View.GONE);
             ImageView image=(ImageView)ui.find(view,"iv_preview");
             if(choice.image.endsWith(".png")){
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setImageDrawable(thumbnail(choice.image));
@@ -394,7 +402,7 @@ final class OfficialEditor implements AutoCloseable {
                 if(choice.value==-10){closePanel();actions.photo();}
                 else if(choice.value==-11){closePanel();actions.crop();}
                 else if(choice.value==-12)actions.example();
-                else actions.choose(panel.aod?"aod":mode==1?"lock":"home",choice.value);
+                else actions.choose((options.cosmic!=0?"live_":"")+(panel.aod?"aod":mode==1?"lock":"home"),choice.value);
             });
         }
     }

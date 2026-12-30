@@ -141,12 +141,14 @@ final class RenderLoop {
             modeChangedAt=nowUptime;
             stateReported=false;frameSample.clear();if(next==0)aodMotion.enter(System.nanoTime());else aodMotion.leave();
         }
-        if(cosmic!=null&&mode!=next){cosmic.motion().change(next,animate);cosmicUntil=System.nanoTime()+5_000_000_000L;}
+        if(cosmic!=null&&mode!=next){if(cosmicMode(mode)!=cosmicMode(next))cosmic.motion().change(cosmicMode(next),animate);cosmicUntil=System.nanoTime()+5_000_000_000L;}
         // Apply the wake target and scene together, before any frame can be submitted.
         if(vivo!=null&&(mode!=next||lightSnapshot)){vivo.transition(next,animate,vivoDarkWallpaper?.76f:1f,vivoAodMask);vivo.visible(renderingVisible());}
         if(mode!=next||!animate)pose.mode(next,animate);
         mode=next;updateCosmicLifecycle();if(textureMotion!=null){textureMotion.change(next,animate);textureMotion.pause(next==0&&!renderingVisible());}if(motion!=null){if(frameMotion!=null){frameMotion.change(next,motion);if(!animate)frameMotion.finish();if(!renderingVisible())frameMotion.pause(true);}motion.change(next);if(!animate)motion.finish();if(!renderingVisible())motion.pause(true);}schedule();
     });}
+    /** An AOD effect shows the live wallpaper as it is on the lock screen, not its own small and dark AOD look. */
+    private int cosmicMode(int scene){return scene==0&&renderedOptions!=null&&renderedOptions.liveAod>=0?1:scene;}
     private boolean renderingVisible(){return visible&&!backdropCovered;}
     void backdrop(boolean covered){handler.post(()->{if(preview||backdropCovered==covered)return;backdropCovered=covered;updateRenderActivity();});}
     void visible(boolean value){handler.post(()->{if(visible==value)return;visible=value;updateRenderActivity();});}
@@ -172,11 +174,11 @@ final class RenderLoop {
     void reload(){if(!closed){handler.removeCallbacks(reloadTask);handler.post(reloadTask);}}
     private void reloadScene(){if(scene==0&&cosmic==null&&vivo==null)return;try{
         SceneOptions options=new SceneOptions(preferences);
-        if(cosmic instanceof StereoRenderer&&renderedOptions!=null&&options.cosmic==renderedOptions.cosmic&&options.cosmicKeepLock==renderedOptions.cosmicKeepLock){
+        if(cosmic instanceof StereoRenderer&&renderedOptions!=null&&options.cosmic==renderedOptions.cosmic&&options.cosmicKeepLock==renderedOptions.cosmicKeepLock&&options.sameLiveEffects(renderedOptions)){
             ((StereoRenderer)cosmic).configure(options.stereoSensitivity,options.stereoAodAnimation);
             renderedOptions=options;stereoAodAnimation=options.stereoAodAnimation;updateCosmicLifecycle();schedule();return;
         }
-        if(cosmic!=null&&options.vivo==null&&CustomColors.custom(options.cosmic)&&renderedOptions!=null&&renderedOptions.cosmic==options.cosmic
+        if(cosmic!=null&&options.vivo==null&&options.colored()&&renderedOptions!=null&&renderedOptions.cosmic==options.cosmic&&renderedOptions.colored()&&options.sameLiveEffects(renderedOptions)
                 &&(options.customColor()!=renderedOptions.customColor()||options.customBackground()!=renderedOptions.customBackground())
                 &&options.cosmicKeepLock==renderedOptions.cosmicKeepLock&&options.cosmicContinuousAod==renderedOptions.cosmicContinuousAod
                 &&options.cosmicContinuousHome==renderedOptions.cosmicContinuousHome){
@@ -218,11 +220,9 @@ final class RenderLoop {
                 }
                 vivo.transition(mode,false,vivoDarkWallpaper?.76f:1f,vivoAodMask);vivo.visible(renderingVisible());
                 if(options.vivo.mixed())try{
-                    // The Vivo frame takes the place of the photo. Full-screen AOD at zero strength leaves it unchanged.
                     int effect=options.vivo.aodEffect;guard.enter();
                     // Only now: textures bound while the Vivo engine starts can be overwritten by it.
-                    loadDecorator();createPhotoScene(options,effect<0?101:effect,options.vivo.lockEffect,options.vivo.homeEffect);
-                    if(effect<0)motion.values[SceneMotion.FULL]=motion.values[SceneMotion.FULL+1]=0;
+                    loadDecorator();mixScene(options,effect,options.vivo.lockEffect,options.vivo.homeEffect);
                 }finally{guard.leave();}
                 pacer.reset();return;
             }catch(Exception e){throw new IOException("Vivo engine initialization failed",e);}
@@ -231,21 +231,27 @@ final class RenderLoop {
         sailContinuousAod=options.cosmic==0&&options.aod==0&&options.sailContinuousAod;
         if(options.cosmic!=0){
             boolean dark=(context.getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
-            cosmic=WallpaperRenderer.create(context.getAssets(),options.cosmic,dark,width,height,mode,options.cosmicKeepLock,this::schedule);
-            if(CustomColors.custom(options.cosmic))cosmic.motion().colors(options.customColor(),options.customBackground());
+            cosmic=WallpaperRenderer.create(context.getAssets(),options.cosmic,dark,width,height,cosmicMode(mode),options.cosmicKeepLock,this::schedule);
+            if(options.colored())cosmic.motion().colors(options.customColor(),options.customBackground());
             if(cosmic instanceof StereoRenderer)((StereoRenderer)cosmic).configure(options.stereoSensitivity,options.stereoAodAnimation);
             if(cosmic instanceof StereoRenderer)stereoSensor=new StereoSensor(context,handler,(x,y,z,time)->{
                 if(cosmic instanceof StereoRenderer){((StereoMotion)cosmic.motion()).gyroscope(x,y,z,time);if(cosmic.motion().active())schedule();}
             });
             updateCosmicLifecycle();
             cosmicUntil=System.nanoTime()+5_000_000_000L;
+            if(options.liveMixed())try{guard.enter();mixScene(options,options.liveAod,options.liveLock,options.liveHome);}finally{guard.leave();}
             applyAodRegion();choreographer=Choreographer.getInstance();pacer.reset();return;
         }
         createPhotoScene(options,options.aod,options.lock,options.home);
     }
+    /** Photo effects over a moving wallpaper, whose frame takes the place of the photo. Full-screen AOD at zero strength leaves it unchanged. */
+    private void mixScene(SceneOptions options,int aod,int lock,int home)throws IOException{
+        createPhotoScene(options,aod<0?101:aod,lock,home);
+        if(aod<0)motion.values[SceneMotion.FULL]=motion.values[SceneMotion.FULL+1]=0;
+    }
     private void createPhotoScene(SceneOptions options,int aod,int lock,int home)throws IOException{
-        boolean ownPhotos=options.vivo==null,paired=ownPhotos&&options.pairedFrame();
-        if(!ownPhotos)sailContinuousAod=aod==0&&options.sailContinuousAod;
+        boolean ownPhotos=options.vivo==null&&options.cosmic==0,paired=ownPhotos&&options.pairedFrame();
+        if(!ownPhotos)sailContinuousAod=aod==0&&(options.vivo!=null?options.sailContinuousAod:cosmic instanceof StereoRenderer?options.stereoAodAnimation:options.cosmicContinuousAod);
         scene=NativeScene.create(width,height,mode,aod,lock,home);
         if(scene==0)throw new IllegalStateException("Native scene creation failed; see shader log");
         motion=new SceneMotion(width,height,mode,PhotoStyle.supported(aod)||!ownPhotos&&aod==101?-1:aod,lock,home,false);
@@ -325,19 +331,13 @@ final class RenderLoop {
         if(!renderingVisible()||(scene==0&&cosmic==null&&vivo==null))return;
         float progress=pose.sample(time);boolean moved=pose.used()&&progress!=0;
         if(vivo!=null&&scene==0){try{vivo.draw();if(moved)presentMoved();else shown=null;if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Vivo EGL swap failed");if(clockToken!=0)reportClock(false);if(vivo.transitionActive()||pose.active())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
-        if(cosmic!=null){
+        if(cosmic!=null&&scene==0){
             try{
-                boolean continuous=preview||(mode==0?cosmicContinuousAod:cosmicContinuousHome);
-                float speed=continuous?1:Math.max(0,Math.min(1,(cosmicUntil-time)/3_000_000_000f));
-                cosmic.motion().advance(time,speed);
-                boolean ownsTiming=cosmic instanceof FlymeVideoRenderer||cosmic instanceof StereoRenderer;
-                boolean moving=pose.active()||cosmic.motion().active()||(!ownsTiming&&(continuous||time<cosmicUntil));
+                boolean moving=advanceCosmic(time)||pose.active();
                 if(pacer.due(time)||!moving){
                     if(moved)try{
                         shown=pose.rect((float)width/height,width,height);
-                        // Created inside the guard: its set-up changes bindings the renderer may rely on.
-                        guard.enter();WallpaperStage layer=stage();guard.leave();
-                        layer.begin();cosmic.render();guard.enter();layer.end(shown);
+                        drawCosmic().end(shown);
                     }finally{guard.leave();GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);}
                     else{shown=null;cosmic.render();}
                     if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Cosmic EGL swap failed");
@@ -355,23 +355,24 @@ final class RenderLoop {
                 // the final one. Geometry, photo blend and paper share one sample.
                 if(!frameSample.pending)frameSample.captureTextures(textureMotion);
                 frameSample.capture(frameMotion,motion,SystemClock.uptimeMillis());
-                boolean uploaded;try{if(vivo!=null)guard.enter();uploaded=masks.upload(frameSample.mask,auxiliary[0]);}finally{guard.leave();}
+                boolean uploaded;try{if(vivo!=null||cosmic!=null)guard.enter();uploaded=masks.upload(frameSample.mask,auxiliary[0]);}finally{guard.leave();}
                 if(!uploaded){if(!masks.failed())schedule();else reportClock(false);return;}
                 if(!NativeScene.frame(scene,frameSample.effect))throw new IllegalStateException("Invalid frame effect packet");
             }
             if(Diagnostics.TRACE&&mode==0&&!stateReported&&motion.values[0]>.999f){stateReported=true;Log.i("AliveClean","AOD frame lensScale="+motion.values[4]+" x="+motion.values[8]+" y="+motion.values[9]+" viewport="+width+"x"+height+" photo="+photo);}
-            // Behind a Vivo wallpaper only the Set Sail lens moves on its own; the rest follows Vivo's own frames.
-            boolean aodMoves=vivo==null?preview||sailContinuousAod||aodMotion.running(time):renderedOptions.vivo.aodEffect==0&&(preview||sailContinuousAod||aodMotion.running(time));
-            boolean moving=pose.active()||(vivo!=null&&vivo.transitionActive())||textureMotion.active()||motion.transitionActive()||(frameMotion!=null?frameMotion.active():mode==0&&aodMoves);
+            // Behind a moving wallpaper only the Set Sail lens moves on its own; the rest follows the wallpaper's own frames.
+            boolean aodMoves=(vivo==null&&cosmic==null||(vivo!=null?renderedOptions.vivo.aodEffect:renderedOptions.liveAod)==0)&&(preview||sailContinuousAod||aodMotion.running(time));
+            boolean moving=cosmic!=null&&advanceCosmic(time)||pose.active()||(vivo!=null&&vivo.transitionActive())||textureMotion.active()||motion.transitionActive()||(frameMotion!=null?frameMotion.active():mode==0&&aodMoves);
             if(pacer.due(time)||!moving){
                 if(vivo!=null){vivo.draw();guard.enter();}
                 int input=photo;float inputAspect=aspect;
                 if(vivo!=null){float[] part=pose.rect((float)width/height,width,height);stage().capture();input=stage().captured(part);inputAspect=(float)width/height;shown=moved?part:null;}
+                else if(cosmic!=null){float[] part=pose.rect((float)width/height,width,height);input=drawCosmic().layer(part);inputAspect=(float)width/height;shown=moved?part:null;}
                 else if(moved){input=stage().photo(0,photo,pose.rect(aspect,width,height));inputAspect=(float)width/height;}
                 stageHomePhoto(moved);
                 if(!NativeScene.effects(scene,frameMotion==null?textureMotion.packet():frameSample.textures))throw new IllegalStateException("Invalid texture effect packet");
                 if(!NativeScene.render(scene,input,decorator,inputAspect,frameMotion==null?motion.packet():frameSample.base))throw new IllegalStateException("Invalid native frame packet");
-                guard.leave();
+                guard.leave();if(cosmic!=null)GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER,0);
                 if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("EGL swap error "+EGL14.eglGetError());
                 if(clockToken!=0&&mode==1){if(frameMotion==null)reportClock(false);else if(frameSample.expanded)reportClock(true);}
                 if(frameMotion!=null){
@@ -381,6 +382,19 @@ final class RenderLoop {
             }
             if(moving||frameSample.pending||resumedSample)schedule();
         }catch(Exception e){Log.e("AliveClean","Frame failed",e);release();}
+    }
+    /** Whether the live wallpaper needs another frame after this one. */
+    private boolean advanceCosmic(long time){
+        boolean continuous=preview||(mode==0?cosmicContinuousAod:cosmicContinuousHome);
+        cosmic.motion().advance(time,continuous?1:Math.max(0,Math.min(1,(cosmicUntil-time)/3_000_000_000f)));
+        boolean ownsTiming=cosmic instanceof FlymeVideoRenderer||cosmic instanceof StereoRenderer;
+        return cosmic.motion().active()||(!ownsTiming&&(continuous||time<cosmicUntil));
+    }
+    /** Draws the live wallpaper into the stage's own buffer. Leaves the guard entered for the passes that follow. */
+    private WallpaperStage drawCosmic(){
+        // Created inside the guard: its set-up changes bindings the renderer may rely on.
+        guard.enter();WallpaperStage layer=stage();guard.leave();
+        layer.begin();cosmic.render();guard.enter();return layer;
     }
     private WallpaperStage stage(){if(stage==null)stage=new WallpaperStage(width,height);return stage;}
     /** Shows the finished frame at its home screen position. */

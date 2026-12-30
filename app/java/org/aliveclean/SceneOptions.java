@@ -10,8 +10,12 @@ final class SceneOptions {
     final String photo,homePhoto,framePhoto;
     final boolean followLock,framePair,cosmicKeepLock;
     final boolean cosmicContinuousAod,cosmicContinuousHome,sailContinuousAod;
-    /** Colors of the two custom live wallpapers, kept separately. */
+    /** Chosen colors, kept separately for orbs and bubbles. */
     final int bubbleColor,bubbleBackground,orbColor,orbBackground;
+    /** The original orb and bubble wallpaper that uses the chosen colors, or 0. */
+    final int orbTint,bubbleTint;
+    /** Effects over a live wallpaper: AOD (-1 is the wallpaper's own), lock screen and home screen. */
+    final int liveAod,liveLock,liveHome;
     final HomePose.Settings homePose;
     final int stereoSensitivity;
     final boolean stereoAodAnimation;
@@ -26,6 +30,10 @@ final class SceneOptions {
         bubbleBackground=0xff000000|prefs.getInt("bubble_background",0xff7b4dff);
         orbColor=0xff000000|prefs.getInt("orb_color",0xffff6fae);
         orbBackground=0xff000000|prefs.getInt("orb_background",0xff7b4dff);
+        orbTint=prefs.getInt("orb_tint",0);bubbleTint=prefs.getInt("bubble_tint",0);
+        int effect=prefs.getInt("live_aod",-1);liveAod=effect==0||PhotoStyle.supported(effect)?effect:-1;
+        effect=prefs.getInt("live_lock",0);liveLock=effect>=0&&effect<=3?effect:0;
+        effect=prefs.getInt("live_home",6);liveHome=effect>=6&&effect<=9?effect:6;
         homePose=readPose(prefs);
         stereoSensitivity=Math.max(-50,Math.min(50,prefs.getInt("stereo_sensitivity",0)));
         stereoAodAnimation=prefs.getBoolean("stereo_aod_animation",true);
@@ -64,8 +72,13 @@ final class SceneOptions {
     }
     /** Another wallpaper starts centred; speed and curve stay as chosen. */
     static SharedPreferences.Editor resetPosition(SharedPreferences.Editor edit){return edit.remove(POSE+"x").remove(POSE+"y").remove(POSE+"zoom");}
-    int customColor(){return cosmic==CustomColors.ORB?orbColor:bubbleColor;}
-    int customBackground(){return cosmic==CustomColors.ORB?orbBackground:bubbleBackground;}
+    int customColor(){return CustomColors.bubbles(cosmic)?bubbleColor:orbColor;}
+    int customBackground(){return CustomColors.bubbles(cosmic)?bubbleBackground:orbBackground;}
+    /** Whether the live wallpaper uses the chosen colors. */
+    boolean colored(){return CustomColors.custom(cosmic)||CustomColors.colorable(cosmic)&&cosmic==(CustomColors.bubbles(cosmic)?bubbleTint:orbTint);}
+    /** Whether a live wallpaper has effects of the photo editor on top. */
+    boolean liveMixed(){return cosmic!=0&&(liveAod>=0||liveLock!=0||liveHome!=6);}
+    boolean sameLiveEffects(SceneOptions o){return liveAod==o.liveAod&&liveLock==o.liveLock&&liveHome==o.liveHome;}
     static boolean supportedCosmic(int c){return c==1||c==3||c==4||(c>=6&&c<=CustomColors.ORB)||(c>=101&&c<=105)||(c>=201&&c<=CustomColors.BUBBLES)||(c>=301&&c<=303)||(c>=401&&c<=403)||(c>=501&&c<=503);}
     boolean pairedFrame(){return aod==1&&framePair;}
 
@@ -74,6 +87,8 @@ final class SceneOptions {
             .putBoolean("cosmic_keep_lock",cosmicKeepLock)
             .putInt("bubble_color",bubbleColor).putInt("bubble_background",bubbleBackground)
             .putInt("orb_color",orbColor).putInt("orb_background",orbBackground)
+            .putInt("orb_tint",orbTint).putInt("bubble_tint",bubbleTint)
+            .putInt("live_aod",liveAod).putInt("live_lock",liveLock).putInt("live_home",liveHome)
             .putInt("stereo_sensitivity",stereoSensitivity).putBoolean("stereo_aod_animation",stereoAodAnimation)
             .putBoolean("cosmic_continuous_aod",cosmicContinuousAod)
             .putBoolean("cosmic_continuous_home",cosmicContinuousHome)

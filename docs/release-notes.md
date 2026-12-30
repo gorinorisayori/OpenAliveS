@@ -1,4 +1,9 @@
-0.4.44-samsung.5: mixed Vivo wallpapers and a home screen position. **Checked on an emulator only, not yet on a phone.**
+0.4.44-samsung.6: all three tabs and own colors for the Meizu live wallpapers. **Checked on an emulator only, which cannot draw the orb, Phoenix and bubble wallpapers.**
+
+- The Meizu live wallpapers now have their own choices under **AOD**, **Lock screen** and **Launcher**: AOD animation, lock screen texture and launcher effect, with **Position** next to it. The wallpaper keeps moving underneath. With nothing chosen they look as before.
+- **Colors** also works on the original orb and bubble wallpapers, such as Nebula Green. Each keeps its own layout; **Use my own colors** switches back to the original colors.
+
+0.4.44-samsung.5: mixed Vivo wallpapers and a home screen position.
 
 - The Vivo wallpapers (liquid, lenticular, flash card) now have **AOD**, **Lock screen** and **Launcher** in their editor, like the photo wallpapers. Each has its own choice: AOD animation, lock screen texture and launcher effect. The Vivo motion keeps running underneath. With nothing chosen they look as before.
 - **Position** under Launcher in the Vivo and photo editors, and **Home screen position** in the animation settings of live wallpapers: zoom and move the wallpaper for the home screen only, and set speed, smoothness and bounce of the movement from the lock screen. Choosing another wallpaper starts centered again. Super wallpapers from Xiaomi have their own camera path and are not affected.

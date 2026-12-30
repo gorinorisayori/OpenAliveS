@@ -13,6 +13,9 @@ final class CustomColors {
     private static final float HUE_SHARE=.22f,HUE_LIMIT=32;
 
     static boolean custom(int variant){return variant==ORB||variant==BUBBLES;}
+    static boolean bubbles(int variant){return variant>=201&&variant<=BUBBLES;}
+    /** The orbs and the bubbles; originals keep their own layout and use chosen colors only when asked to. */
+    static boolean colorable(int variant){return bubbles(variant)||variant>=1&&variant<=ORB&&variant!=2&&variant!=5;}
     /** The original preset behind a custom entry; every other variant is its own layout. */
     static int layout(int variant){return variant==ORB?1:variant==BUBBLES?201:variant;}
 
