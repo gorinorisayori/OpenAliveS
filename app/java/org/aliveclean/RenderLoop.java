@@ -158,7 +158,7 @@ final class RenderLoop {
         mode=next;updateCosmicLifecycle();if(textureMotion!=null){textureMotion.change(next,animate);textureMotion.pause(next==0&&!renderingVisible());}if(motion!=null){if(frameMotion!=null){frameMotion.change(next,motion);if(!animate)frameMotion.finish();if(!renderingVisible())frameMotion.pause(true);}motion.change(next);if(!animate)motion.finish();if(!renderingVisible())motion.pause(true);}schedule();
     });}
     /** An AOD effect shows the live wallpaper as it is on the lock screen, not its own small and dark AOD look. */
-    private int cosmicMode(int scene){return scene==0&&renderedOptions!=null&&renderedOptions.liveAod>=0?1:scene;}
+    private int cosmicMode(int scene){return scene==0&&renderedOptions!=null&&(renderedOptions.liveAod>=0||renderedOptions.livePhoto(0))?1:scene;}
     private boolean renderingVisible(){return visible&&!backdropCovered;}
     void backdrop(boolean covered){handler.post(()->{if(preview||backdropCovered==covered)return;backdropCovered=covered;updateRenderActivity();});}
     void visible(boolean value){handler.post(()->{if(visible==value)return;visible=value;updateRenderActivity();});}
@@ -262,7 +262,8 @@ final class RenderLoop {
     /** Photo effects over a moving wallpaper, whose frame takes the place of the photo. Full-screen AOD at zero strength leaves it unchanged. */
     private void mixScene(SceneOptions options,int aod,int lock,int home)throws IOException{
         createPhotoScene(options,aod<0?101:aod,lock,home);
-        if(aod<0)motion.values[SceneMotion.FULL]=motion.values[SceneMotion.FULL+1]=0;
+        // A photo of its own gets the full-screen photo AOD instead.
+        if(aod<0&&auxiliary[6]==0)motion.values[SceneMotion.FULL]=motion.values[SceneMotion.FULL+1]=0;
     }
     private void createPhotoScene(SceneOptions options,int aod,int lock,int home)throws IOException{
         boolean ownPhotos=options.vivo==null&&options.cosmic==0,paired=ownPhotos&&options.pairedFrame();
@@ -270,7 +271,7 @@ final class RenderLoop {
         if(!ownPhotos)sailContinuousAod=aod==0&&(options.vivo!=null?options.sailContinuousAod:cosmic instanceof StereoRenderer?options.stereoAodAnimation:options.cosmicContinuousAod);
         scene=NativeScene.create(width,height,mode,aod,lock,home);
         if(scene==0)throw new IllegalStateException("Native scene creation failed; see shader log");
-        motion=new SceneMotion(width,height,mode,PhotoStyle.supported(aod)||!ownPhotos&&aod==101?-1:aod,lock,home,false);
+        motion=new SceneMotion(width,height,mode,PhotoStyle.supported(aod)||!ownPhotos&&aod==101&&!hasLivePhoto(options,0)?-1:aod,lock,home,false);
         textureMotion=new TextureMotion(width,height,mode,lock,home);
         if(PhotoStyle.supported(aod)){
             PhotoStyle style=PhotoStyle.get(aod);
@@ -293,15 +294,23 @@ final class RenderLoop {
         applyAodRegion();
         choreographer=Choreographer.getInstance();pacer.reset();
         NativeScene.tint(scene,options.color);
-        if(ownPhotos&&options.ownAodPhoto()&&new File(context.getFilesDir(),options.aodPhoto).isFile()){
-            auxiliary[6]=loadPhoto(options.aodPhoto,false);NativeScene.texture(scene,6,auxiliary[6],homeWidth,homeHeight);
+        if(hasLivePhoto(options,1))photo=loadPhoto(options.livePhotos[1],true);
+        boolean liveAodPhoto=hasLivePhoto(options,0);
+        if(liveAodPhoto||ownPhotos&&options.ownAodPhoto()&&new File(context.getFilesDir(),options.aodPhoto).isFile()){
+            auxiliary[6]=loadPhoto(liveAodPhoto?options.livePhotos[0]:options.aodPhoto,false);NativeScene.texture(scene,6,auxiliary[6],homeWidth,homeHeight);
         }
         // Last, because the home photo's size is needed again when it moves.
-        if(ownHome){
-            auxiliary[4]=loadPhoto(options.homePhoto,false);NativeScene.texture(scene,4,auxiliary[4],homeWidth,homeHeight);
+        boolean liveHomePhoto=hasLivePhoto(options,2);
+        if(liveHomePhoto||ownHome){
+            auxiliary[4]=loadPhoto(liveHomePhoto?options.livePhotos[2]:options.homePhoto,false);NativeScene.texture(scene,4,auxiliary[4],homeWidth,homeHeight);
         }
         if(lock==3||home==9){loadAuxiliary(1,"shader/photo/lock/groundGlass/gray.png",false);loadAuxiliary(2,"shader/photo/lock/groundGlass/mask.png",true);}
         if(aod==101)loadAuxiliary(3,"shader/photo/aod/fullAod/gray.png",false);
+    }
+    private boolean hasLivePhoto(SceneOptions options,int scene){return options.vivo==null&&options.livePhoto(scene)&&new File(context.getFilesDir(),options.livePhotos[scene]).isFile();}
+    /** Whether a photo has fully replaced the live wallpaper, which then need not move. */
+    private boolean liveHidden(){
+        return (mode==0?auxiliary[6]:mode==1?photo:auxiliary[4])!=0&&!motion.transitionActive()&&!textureMotion.active()&&(frameMotion==null||!frameMotion.active());
     }
     private void loadAuxiliary(int slot,String path,boolean repeat)throws IOException{
         try(InputStream in=context.getAssets().open(path)){
@@ -387,12 +396,20 @@ final class RenderLoop {
             if(Diagnostics.TRACE&&mode==0&&!stateReported&&motion.values[0]>.999f){stateReported=true;Log.i("AliveClean","AOD frame lensScale="+motion.values[4]+" x="+motion.values[8]+" y="+motion.values[9]+" viewport="+width+"x"+height+" photo="+photo);}
             // Behind a moving wallpaper only the Set Sail lens moves on its own; the rest follows the wallpaper's own frames.
             boolean aodMoves=(vivo==null&&cosmic==null||(vivo!=null?renderedOptions.vivo.aodEffect:renderedOptions.liveAod)==0)&&(preview||sailContinuousAod||aodMotion.running(time));
-            boolean moving=cosmic!=null&&advanceCosmic(time)||pose.active()||(vivo!=null&&vivo.transitionActive())||textureMotion.active()||motion.transitionActive()||(frameMotion!=null?frameMotion.active():mode==0&&aodMoves);
+            boolean hidden=cosmic!=null&&liveHidden();if(hidden)cosmic.motion().pause();
+            boolean moving=cosmic!=null&&!hidden&&advanceCosmic(time)||pose.active()||(vivo!=null&&vivo.transitionActive())||textureMotion.active()||motion.transitionActive()||(frameMotion!=null?frameMotion.active():mode==0&&aodMoves);
             if(pacer.due(time)||!moving){
                 if(vivo!=null){vivo.draw();guard.enter();}
                 int input=photo;float inputAspect=aspect;
                 if(vivo!=null){float[] part=pose.rect((float)width/height,width,height);stage().capture();input=stage().captured(part);inputAspect=(float)width/height;shown=moved?part:null;}
-                else if(cosmic!=null){float[] part=pose.rect((float)width/height,width,height);input=drawCosmic().layer(part);inputAspect=(float)width/height;shown=moved?part:null;}
+                else if(cosmic!=null){float[] part=pose.rect((float)width/height,width,height);input=drawCosmic().layer(part);inputAspect=(float)width/height;shown=moved?part:null;
+                    if(photo!=0){
+                        // The lock screen has a photo of its own, so the live wallpaper takes the place of the other two where they have none.
+                        if(auxiliary[6]==0)NativeScene.texture(scene,6,input,width,height);
+                        if(auxiliary[4]==0)NativeScene.texture(scene,4,input,width,height);
+                        input=photo;inputAspect=aspect;
+                    }
+                }
                 else if(moved){input=stage().photo(0,photo,pose.rect(aspect,width,height));inputAspect=(float)width/height;}
                 stageHomePhoto(moved);
                 if(!NativeScene.effects(scene,frameMotion==null?textureMotion.packet():frameSample.textures))throw new IllegalStateException("Invalid texture effect packet");

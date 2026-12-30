@@ -27,7 +27,7 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     private boolean busy,resumed;
     private int mode=1;
     private final TextView[] sceneTabs=new TextView[3];
-    private TextView effectButton,positionButton;
+    private TextView effectButton,positionButton,photoButton,wallpaperLabel;
     // Titles as in the photo editor, so both work the same way.
     private static final String[] SCENES={"AOD","Lock screen","Launcher"},EFFECTS={"AOD animation","Texture","Special effect"};
     private ApplyCheck applyCheck;
@@ -76,13 +76,13 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         previewSlot.addView(frame,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         preview=new TextureView(this);frame.addView(preview,new FrameLayout.LayoutParams(-1,-1));preview.setSurfaceTextureListener(this);installGestures();
         TextView reset=ui.text("Reset",13);reset.setBackground(ui.capsule());FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(ui.dp(56),ui.dp(30),Gravity.BOTTOM|Gravity.END);rp.setMargins(0,0,ui.dp(12),ui.dp(12));frame.addView(reset,rp);
-        reset.setOnClickListener(v->{crop.reset();updateCrop();if(renderer!=null)renderer.vivoCropNow(options.x,options.y,options.zoom);saveDraft();});
+        reset.setOnClickListener(v->{crop.reset();updateCrop();if(renderer!=null)renderer.vivoCropNow(crop.centerX(),crop.centerY(),crop.zoom());saveDraft();});
         if(options.family==VivoOptions.RASTER)reset.setVisibility(View.GONE);
         TextView hint=ui.text("Pinch to zoom or move the wallpaper",12);hint.setTextColor(0xffbdbdbd);column.addView(hint,new LinearLayout.LayoutParams(-1,ui.dp(28)));
         if(options.family==VivoOptions.RASTER)rasterMediaButtons(column);
         else {
             LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER);column.addView(footer,new LinearLayout.LayoutParams(-1,ui.dp(98)));
-            footer(footer,"Wallpaper","ic_decorate_refresh",()->showWallpaperChoices());footer(footer,"Decorate","ic_unlock_decorate",()->showPanel(0));
+            wallpaperLabel=footer(footer,"Wallpaper","ic_decorate_refresh",()->showWallpaperChoices());footer(footer,"Decorate","ic_unlock_decorate",()->showPanel(0));
             screenButtons(column);
         }
         renderer=new RenderLoop(this,SceneOptions.DRAFT);renderer.visible(resumed);show(mode,false);
@@ -92,14 +92,20 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         mode=scene;renderer.mode(scene,animate);
         for(int i=0;i<3;i++){sceneTabs[i].setTextColor(i==scene?0xff70aeff:0xff9a9a9a);sceneTabs[i].setSelected(i==scene);}
         effectButton.setText(EFFECTS[scene]);positionButton.setVisibility(scene==2?View.VISIBLE:View.GONE);
+        String photo=scene==0?"AOD photo":scene==1?"Wallpaper":"Home photo";
+        photoButton.setText(photo);if(wallpaperLabel!=null)wallpaperLabel.setText(photo);
+        // The three pictures of the lenticular effect have their own buttons, which stay the lock screen's.
+        photoButton.setVisibility(options.family==VivoOptions.RASTER&&options.video.isEmpty()&&scene!=1?View.VISIBLE:View.GONE);
+        configureCrop();
     }
     /** The options of the chosen screen. Wallpaper and motion settings above them belong to all three. */
     private void screenButtons(LinearLayout parent){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER);parent.addView(row,new LinearLayout.LayoutParams(-1,ui.dp(48)));
-        effectButton=ui.text("",14);positionButton=ui.text("Position",14);
+        effectButton=ui.text("",14);positionButton=ui.text("Position",14);photoButton=ui.text("",14);
+        photoButton.setOnClickListener(v->showWallpaperChoices());
         effectButton.setOnClickListener(v->{if(!busy)showEffects();});positionButton.setOnClickListener(v->{if(!busy)startActivity(new Intent(this,HomePositionActivity.class));});
-        for(TextView b:new TextView[]{effectButton,positionButton}){
-            b.setBackground(ui.capsule());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ui.dp(140),ui.dp(38));lp.setMargins(ui.dp(5),0,ui.dp(5),0);row.addView(b,lp);
+        for(TextView b:new TextView[]{photoButton,effectButton,positionButton}){
+            b.setBackground(ui.capsule());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ui.dp(options.family==VivoOptions.RASTER?100:140),ui.dp(38));lp.setMargins(ui.dp(4),0,ui.dp(4),0);row.addView(b,lp);
         }
     }
     private void showEffects(){
@@ -134,10 +140,10 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
         GradientDrawable d=new GradientDrawable();d.setCornerRadius(ui.dp(17));if(selected)d.setStroke(ui.dp(2),0xff70aeff);frame.setBackground(d);frame.setSelected(selected);
     }
     private TextView button(String name){TextView t=ui.text(name,16);t.setBackground(ui.official("ic_theme_editer_title_bg"));return t;}
-    private void footer(LinearLayout row,String title,String icon,Runnable action){
+    private TextView footer(LinearLayout row,String title,String icon,Runnable action){
         LinearLayout item=new LinearLayout(this);item.setOrientation(1);item.setGravity(Gravity.CENTER);row.addView(item,new LinearLayout.LayoutParams(ui.dp(104),-1));
         ImageView circle=new ImageView(this);circle.setImageDrawable(ui.official(icon));circle.setScaleType(ImageView.ScaleType.FIT_CENTER);int pad=ui.dp(icon.equals("ic_unlock_decorate")?0:16);circle.setPadding(pad,pad,pad,pad);circle.setBackground(ui.capsule());item.addView(circle,new LinearLayout.LayoutParams(ui.dp(58),ui.dp(58)));
-        TextView label=ui.text(title,13);label.setTextColor(0xffbcbcbc);item.addView(label,new LinearLayout.LayoutParams(-1,ui.dp(28)));item.setOnClickListener(v->action.run());
+        TextView label=ui.text(title,13);label.setTextColor(0xffbcbcbc);item.addView(label,new LinearLayout.LayoutParams(-1,ui.dp(28)));item.setOnClickListener(v->action.run());return label;
     }
     private void installGestures(){
         ScaleGestureDetector scale=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
@@ -148,11 +154,24 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
                 if(e.getActionMasked()==MotionEvent.ACTION_UP||e.getActionMasked()==MotionEvent.ACTION_CANCEL){if(dragging){if(renderer!=null)renderer.vivoCropNow(crop.centerX(),crop.centerY(),crop.zoom());main.removeCallbacks(saveCrop);saveDraft();}dragging=false;}return true;}
         });
     }
-    private void updateCrop(){options.x=crop.centerX();options.y=crop.centerY();options.zoom=crop.zoom();if(options.family==VivoOptions.RASTER&&!options.video.isEmpty()){for(VivoOptions.Slot slot:options.slots){slot.x=options.x;slot.y=options.y;slot.zoom=options.zoom;}}if(renderer!=null)renderer.vivoCrop(options.x,options.y,options.zoom);}
+    private void updateCrop(){
+        int own=options.ownIndex(mode);if(own<0)updateSharedCrop();
+        else{VivoOptions.Slot slot=options.ownSlots[own];slot.x=crop.centerX();slot.y=crop.centerY();slot.zoom=crop.zoom();}
+        if(renderer!=null)renderer.vivoCrop(crop.centerX(),crop.centerY(),crop.zoom());
+    }
+    private void updateSharedCrop(){options.x=crop.centerX();options.y=crop.centerY();options.zoom=crop.zoom();if(options.family==VivoOptions.RASTER&&!options.video.isEmpty()){for(VivoOptions.Slot slot:options.slots){slot.x=options.x;slot.y=options.y;slot.zoom=options.zoom;}}}
     private void loadImageSize(){final VivoOptions selected=VivoOptions.parse(options.json());new Thread(()->{try(VivoImages images=VivoImages.load(this,runtime,selected)){
         int w=images.photos.get(0).getWidth(),h=images.photos.get(0).getHeight();runOnUiThread(()->{if(isDestroyed()||!selected.json().equals(options.json()))return;imageWidth=w;imageHeight=h;configureCrop();});
     }catch(Exception e){runOnUiThread(()->toast("Could not load the photo: "+e.getMessage()));}},"VivoPhotoSize").start();}
-    private void configureCrop(){if(preview==null||preview.getWidth()==0)return;crop.dimensions(imageWidth,imageHeight,preview.getWidth(),preview.getHeight());crop.restore(options.x,options.y,options.zoom);}
+    private void configureCrop(){
+        if(preview==null||preview.getWidth()==0)return;
+        int own=options.ownIndex(mode);
+        if(own>=0){
+            BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;BitmapFactory.decodeFile(new File(getFilesDir(),options.own[own]).getPath(),size);
+            if(size.outWidth>0)crop.dimensions(size.outWidth,size.outHeight,preview.getWidth(),preview.getHeight());
+            VivoOptions.Slot slot=options.ownSlots[own];crop.restore(slot.x,slot.y,slot.zoom);return;
+        }
+        crop.dimensions(imageWidth,imageHeight,preview.getWidth(),preview.getHeight());crop.restore(options.x,options.y,options.zoom);}
     private void saveDraft(){
         if(options==null)return;
         updateSlotDetails();
@@ -302,11 +321,26 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     }
     private void showWallpaperChoices(){
         if(busy)return;
+        if(mode!=1){
+            final int own=mode==0?0:1;
+            new AlertDialog.Builder(this).setTitle(mode==0?"AOD photo":"Home photo").setItems(new String[]{"Same as lock screen","Meizu static wallpapers","Choose a photo"},(dialog,which)->{
+                if(which==0){options.own[own]="";saveDraft();configureCrop();}
+                else if(which==1)chooseBundled(own);
+                else chooseMedia(VivoMediaSelection.OWN+own);
+            }).setNegativeButton("Cancel",null).show();
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("Wallpaper").setItems(new String[]{"Restore defaults","Choose a wallpaper"},(dialog,which)->{
             if(which==0){options=VivoMediaSelection.defaults(options);saveDraft();loadImageSize();}
             else chooseMedia(VivoMediaSelection.WALLPAPER);
         }).setNegativeButton("Cancel",null).show();
     }
+    private void chooseBundled(int own){
+        try{
+            WallpaperLibrary.show(this,new OfficialDialogs(new OfficialUi(this,true)),asset->load(selection->selection.importOwn(own,ImageDecoder.createSource(getAssets(),asset))));
+        }catch(Exception e){android.util.Log.e("AliveClean","Static wallpapers unavailable",e);toast("Could not open the static wallpapers: "+e.getMessage());}
+    }
+    private interface Import {void into(VivoMediaSelection selection)throws Exception;}
     private void chooseMedia(int kind){
         if(busy)return;
         boolean video=kind==VivoMediaSelection.VIDEO||kind>=VivoMediaSelection.SLOT_VIDEO&&kind<VivoMediaSelection.SLOT_VIDEO+3;
@@ -331,14 +365,18 @@ public final class VivoEditorActivity extends Activity implements TextureView.Su
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==20){applyCheck.returned(result);return;}
-        if(result!=RESULT_OK||data==null||!(request>=10&&request<=15||VivoMediaSelection.isSlot(request)||request==VivoMediaSelection.BATCH_IMAGES)||busy)return;
+        if(result!=RESULT_OK||data==null||!(request>=10&&request<=15||VivoMediaSelection.isSlot(request)||VivoMediaSelection.isOwn(request)||request==VivoMediaSelection.BATCH_IMAGES)||busy)return;
         if(runtime==null||apply==null){pendingMedia=data;pendingMediaRequest=request;return;}
         ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());else if(data.getData()!=null)uris.add(data.getData());
         if(uris.isEmpty())return;
+        load(selection->selection.importUris(runtime,request,uris));
+    }
+    private void load(Import source){
+        if(busy)return;
         VivoMediaSelection selection=new VivoMediaSelection(getApplicationContext(),options);
         busy=true;apply.setEnabled(false);
         new Thread(()->{try{
-            selection.importUris(runtime,request,uris);
+            source.into(selection);
             runOnUiThread(()->{if(isDestroyed()){selection.discard();return;}options=selection.result;saveDraft();loadImageSize();
                 busy=false;apply.setEnabled(true);
             });

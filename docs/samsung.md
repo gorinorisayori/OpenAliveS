@@ -45,9 +45,9 @@ Set the property to `""` to turn it off again. A failed start of the framework a
 ## Test steps
 
 1. Uninstall the existing OpenAlive (`org.aliveclean`). It would stay next to this one as a second app. Its settings and imported photos are deleted.
-2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.7-arm64-v8a.apk`.
+2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.8-arm64-v8a.apk`.
 3. Keep the module disabled in LSPosed for the first round. Open the app. The status row should read `LSPosed: off (optional)` and `Root: not needed`, without a superuser prompt.
-4. Open **Alive wallpapers**, choose a photo and tap **Apply**. For three different photos, choose one under **AOD** > **Style** > **AOD photo**, one under **Lock screen** and one under **Launcher** first. In the system preview choose home and lock screen if it is offered. Note which choices appear.
+4. Open **Alive wallpapers**, choose a photo and tap **Apply**. For three different photos, choose one under **AOD** > **Style** > **AOD photo**, one under **Lock screen** and one under **Launcher** first. The Vivo and Meizu live wallpapers have the same choice in their AOD and Launcher tabs. In the system preview choose home and lock screen if it is offered. Note which choices appear.
 5. Go to the home screen. The wallpaper should be there.
 6. Turn the screen off, wait five seconds and turn it on. The lock screen should animate from the AOD look.
 7. Unlock, once by swipe and PIN and once by fingerprint. The wallpaper should move to its home look without jumping back.

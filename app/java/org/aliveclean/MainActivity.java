@@ -17,7 +17,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     private int mode=1;
     private boolean importing;
     private ApplyCheck applyCheck;
-    private int importTarget; // 0 shared/lock photo, 1 independent home, 2 frame photo, 3 independent AOD.
+    private int importTarget; // 0 shared/lock photo, 1 independent home, 2 frame photo, 3 independent AOD, 4 to 6 AOD, lock and home of a live wallpaper.
     private Surface previewSurface;
 
     @Override public void onCreate(Bundle state) {
@@ -48,7 +48,7 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
                 @Override public void photo(){choosePhoto();}
                 @Override public void crop(){openFrameCrop(new SceneOptions(draft).framePhoto,false);}
                 @Override public void example(){loadPhotoExample();}
-                @Override public void follow(){draft.edit().putBoolean(mode==0?"aod_follow_lock":"home_follow_lock",true).apply();showScene();}
+                @Override public void follow(){if(draft.getInt("cosmic",0)!=0){draft.edit().remove(SceneOptions.LIVE_PHOTOS[mode]).apply();showScene();return;}draft.edit().putBoolean(mode==0?"aod_follow_lock":"home_follow_lock",true).apply();showScene();}
                 @Override public void apply(){applyDraft();}
                 @Override public void keepLock(boolean value){draft.edit().putBoolean("cosmic_keep_lock",value).apply();showScene();}
                 @Override public void continuous(String key,boolean value){draft.edit().putBoolean(key,value).apply();showScene();}
@@ -75,11 +75,21 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
         SceneOptions chosen=new SceneOptions(draft);
         importTarget=mode==0?(chosen.pairedFrame()?2:3):mode==2?1:0;
         String title=mode==0?(chosen.pairedFrame()?"Frame photo":"AOD photo"):mode==2?"Home photo":chosen.lockPhotoLabel();
-        if(chosen.cosmic!=0){startActivity(new Intent(this,DynamicLibraryActivity.class));return;}
-        editor.dialogs.choices(title,new String[]{"Meizu static wallpapers","Choose a photo"},(dialog,which)->{
-                if(which==0)WallpaperLibrary.show(this,editor.dialogs,asset->importImage(()->getAssets().open(asset)));
-                else editor.dialogs.choices("Choose a photo source",PhotoSources.LABELS,(sourceDialog,source)->openPhotoSource(source)).show();
+        if(chosen.cosmic!=0){
+            importTarget=4+mode;boolean own=chosen.livePhoto(mode);
+            String[] choices=own?new String[]{"Meizu static wallpapers","Choose a photo","Another live wallpaper","Show the live wallpaper"}:new String[]{"Meizu static wallpapers","Choose a photo","Another live wallpaper"};
+            editor.dialogs.choices(mode==0?"AOD photo":mode==1?"Lock photo":"Home photo",choices,(dialog,which)->{
+                if(which==2)startActivity(new Intent(this,DynamicLibraryActivity.class));
+                else if(which==3){draft.edit().remove(SceneOptions.LIVE_PHOTOS[mode]).apply();showScene();}
+                else photoSource(which);
             }).show();
+            return;
+        }
+        editor.dialogs.choices(title,new String[]{"Meizu static wallpapers","Choose a photo"},(dialog,which)->photoSource(which)).show();
+    }
+    private void photoSource(int which){
+        if(which==0)WallpaperLibrary.show(this,editor.dialogs,asset->importImage(()->getAssets().open(asset)));
+        else editor.dialogs.choices("Choose a photo source",PhotoSources.LABELS,(dialog,source)->openPhotoSource(source)).show();
     }
     private void openPhotoSource(int source){
         Intent intent=PhotoSources.intent(this,source);
@@ -193,6 +203,10 @@ public final class MainActivity extends Activity implements TextureView.SurfaceT
     }
 
     private void setPhoto(int target,String name){
+        if(target>=4){
+            SharedPreferences.Editor live=draft.edit().putString(SceneOptions.LIVE_PHOTOS[target-4],name);
+            if(target==6)SceneOptions.resetPosition(live);live.apply();return;
+        }
         SharedPreferences.Editor edit=draft.edit().putInt("cosmic",0).putString(target==3?"aod_photo":target==1?"home_photo":"photo",name);
         if(target==3)edit.putBoolean("aod_follow_lock",false);else SceneOptions.resetPosition(edit);
         if(target==1)edit.putBoolean("home_follow_lock",false);

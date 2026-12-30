@@ -27,6 +27,11 @@ final class VivoOptions {
     boolean wallpaperZoom=true,aodAnimation=true;
     /** Photo effects of the other screens over this wallpaper: -1, 0 and 6 leave AOD, lock and home as Vivo draws them. */
     int aodEffect=-1,lockEffect,homeEffect=6;
+    /** Photos that only AOD (0) and the home screen (1) show; empty where the lock screen's photo is shared. */
+    final String[] own={"",""};
+    final Slot[] ownSlots={new Slot(),new Slot()};
+    /** Index of the photo that belongs to this scene alone, or -1. A tilt video has no photo to replace. */
+    int ownIndex(int mode){int i=mode==0?0:mode==2?1:-1;return i<0||own[i].isEmpty()||family==RASTER&&!video.isEmpty()?-1:i;}
     boolean mixed(){return aodEffect>=0||lockEffect!=0||homeEffect!=6;}
     VivoOptions(int family){this.family=family;area=family==LIQUID?2:family==FLASH?1:4;}
     static VivoOptions parse(String text){
@@ -56,6 +61,12 @@ final class VivoOptions {
                 slot.x=s==null?o.x:number(s,"x",.5f,0,1);slot.y=s==null?o.y:number(s,"y",.5f,0,1);slot.zoom=s==null?o.zoom:number(s,"zoom",1,1,8);
                 slot.rotation=s==null?0:Math.floorMod(s.optInt("rotation"),4);
             }
+            JSONArray own=j.optJSONArray("own"),ownSlots=j.optJSONArray("ownSlots");
+            for(int i=0;i<2;i++){
+                if(own!=null)o.own[i]=safe(own.optString(i));
+                JSONObject s=ownSlots==null?null:ownSlots.optJSONObject(i);if(s==null)continue;
+                o.ownSlots[i].x=number(s,"x",.5f,0,1);o.ownSlots[i].y=number(s,"y",.5f,0,1);o.ownSlots[i].zoom=number(s,"zoom",1,1,8);
+            }
             return o;
         }catch(JSONException e){return null;}
     }
@@ -68,7 +79,8 @@ final class VivoOptions {
             .put("pattern",pattern).put("paint",paint).put("subject",subject).put("video",video).put("sensitivity",sensitivity)
             .put("videoFirstFrame",videoFirstFrame).put("videoDuration",videoDuration).put("videoFrames",videoFrames).put("videoRate",videoRate)
             .put("photos",new JSONArray(photos)).put("rasterVideos",clips).put("x",x).put("y",y).put("zoom",zoom).put("wallpaperZoom",wallpaperZoom).put("aodAnimation",aodAnimation)
-            .put("aodEffect",aodEffect).put("lockEffect",lockEffect).put("homeEffect",homeEffect).toString();}
+            .put("aodEffect",aodEffect).put("lockEffect",lockEffect).put("homeEffect",homeEffect)
+            .put("own",new JSONArray().put(own[0]).put(own[1])).put("ownSlots",new JSONArray().put(ownSlots[0].json()).put(ownSlots[1].json())).toString();}
         catch(JSONException impossible){throw new IllegalStateException(impossible);}
     }
     String engineJson(){

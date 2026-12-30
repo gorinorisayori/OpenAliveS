@@ -12,6 +12,8 @@ final class VivoMediaSelection {
     static final int WALLPAPER=10,VIDEO=11,COVER=12,ALBUM=13,COVER_VIDEO=14,ALBUM_VIDEO=15;
     static final int SLOT_IMAGE=30,SLOT_VIDEO=33;
     static final int BATCH_IMAGES=36;
+    static final int OWN=40; // AOD, then home screen.
+    static boolean isOwn(int kind){return kind==OWN||kind==OWN+1;}
     static boolean isSlot(int kind){return kind>=SLOT_IMAGE&&kind<SLOT_VIDEO+3;}
     static int slotIndex(int kind){return (kind-SLOT_IMAGE)%3;}
     final VivoOptions result;
@@ -22,9 +24,21 @@ final class VivoMediaSelection {
         VivoOptions result=new VivoOptions(current.family);
         result.sensitivity=current.sensitivity;result.wallpaperZoom=current.wallpaperZoom;
         result.aodEffect=current.aodEffect;result.lockEffect=current.lockEffect;result.homeEffect=current.homeEffect;
+        for(int i=0;i<2;i++){result.own[i]=current.own[i];result.ownSlots[i]=current.ownSlots[i].copy();}
         return result;
     }
+    /** A photo for AOD (0) or the home screen (1) alone. */
+    void importOwn(int index,ImageDecoder.Source source)throws IOException{
+        Bitmap b=ImageDecoder.decodeBitmap(source,(decoder,info,s)->{
+            float ratio=Math.min(1,2560f/Math.max(info.getSize().getWidth(),info.getSize().getHeight()));
+            decoder.setTargetSize(Math.max(1,Math.round(info.getSize().getWidth()*ratio)),Math.max(1,Math.round(info.getSize().getHeight()*ratio)));
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+        try{result.own[index]=write(b);}finally{b.recycle();}
+        result.ownSlots[index]=new VivoOptions.Slot();
+    }
     void importUris(VivoEngineRuntime runtime,int kind,List<Uri> uris)throws Exception{
+        if(isOwn(kind)){importOwn(kind-OWN,ImageDecoder.createSource(context.getContentResolver(),uris.get(0)));return;}
         if(kind==BATCH_IMAGES){
             if(uris.isEmpty()||uris.size()>3)throw new IOException("Choose 1 to 3 images for cover, lenticular 1 and lenticular 2, in order");
             for(int i=0;i<uris.size();i++)importSlot(runtime,i,false,Collections.singletonList(uris.get(i)));

@@ -18,6 +18,13 @@ final class VivoTextureLayer implements InvocationHandler,AutoCloseable {
     private final boolean flipY;
     private final int subject,doodle;
     private final Size subjectSize,doodleSize;
+    // Photos of single screens take the first place while their screen is shown.
+    private final int[] ownImages=new int[2];
+    private final Size[] ownSizes=new Size[2];
+    private final Rect[] ownCrops=new Rect[2];
+    private int current=-1,white,baseImage;
+    private Size baseSize;
+    private Rect baseCrop;
     private VivoCalls videoApi;
     private Object videoParams;
     private final ArrayList<VivoVideoTexture> clips=new ArrayList<>();
@@ -60,6 +67,28 @@ final class VivoTextureLayer implements InvocationHandler,AutoCloseable {
         int id=(Integer)api.get(texture,"a");if(id<=0)throw new IllegalStateException("Vivo texture upload failed");
         owned.add(id);return id;
     }
+    void own(VivoCalls api,Object render,int index,Bitmap photo,PhotoViewport viewport,boolean displayP3)throws Exception{
+        Bitmap upload=VivoColorSpace.convert(photo,displayP3);
+        try{ownImages[index]=texture(api,render,upload);}finally{if(upload!=photo)upload.recycle();}
+        ownSizes[index]=new Size(photo.getWidth(),photo.getHeight());ownCrops[index]=rect(ownSizes[index],viewport);
+        // Masks were drawn for the shared photo; the effect covers all of this one.
+        if(white==0&&(subject!=0||doodle!=0)){Bitmap mask=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);mask.eraseColor(Color.WHITE);try{white=texture(api,render,mask);}finally{mask.recycle();}}
+    }
+    int current(){return current;}
+    int available(int index){return index>=0&&ownImages[index]==0?-1:index;}
+    /** Puts the photo of one screen first, or the shared one with -1. */
+    boolean select(int index){
+        index=available(index);if(index==current)return false;
+        if(current<0){baseImage=images.get(0);baseSize=sizes.get(0);baseCrop=crops.get(0);}else ownCrops[current]=crops.get(0);
+        images.set(0,index<0?baseImage:ownImages[index]);sizes.set(0,index<0?baseSize:ownSizes[index]);crops.set(0,index<0?baseCrop:ownCrops[index]);
+        current=index;return true;
+    }
+    private int mask(int id){return current<0||id==0?id:white;}
+    private Size maskSize(int id,Size size){return current<0||id==0?size:new Size(64,64);}
+    private Rect rect(Size size,PhotoViewport viewport){
+        PhotoViewport p=new PhotoViewport();p.dimensions(size.getWidth(),size.getHeight(),screen.getWidth(),screen.getHeight());p.restore(viewport.centerX(),viewport.centerY(),viewport.zoom());
+        return new Rect(Math.round(p.left()*size.getWidth()),Math.round(p.top()*size.getHeight()),Math.round((p.left()+p.width())*size.getWidth()),Math.round((p.top()+p.height())*size.getHeight()));
+    }
     void crop(PhotoViewport viewport){
         crops.clear();for(Size size:sizes){PhotoViewport p=new PhotoViewport();p.dimensions(size.getWidth(),size.getHeight(),screen.getWidth(),screen.getHeight());
             p.restore(viewport.centerX(),viewport.centerY(),viewport.zoom());
@@ -101,7 +130,7 @@ final class VivoTextureLayer implements InvocationHandler,AutoCloseable {
     void bindLiveFlashMask(VivoCalls api,Object render,Object controller,int area)throws Exception{
         // Live FlashCard consumes its mask as image B; the editor protocol instead
         // stores it on image A's auxiliary texture. Keep the original live shaders.
-        int id=area==1?doodle:subject;
+        int id=mask(area==1?doodle:subject);
         if(id==0)return;
         List<?> entries=(List<?>)api.get(api.get(controller,"b"),"c");
         Object texture=api.call(api.get(entries.get(1),"a"),"getTexture");
@@ -121,13 +150,13 @@ final class VivoTextureLayer implements InvocationHandler,AutoCloseable {
             case "getFromRect":return crops.get(0);
             case "getInScreenTexFromRects":case "getOutScreenTexFromRects":return crops;
             case "getInScreenSize":case "getOutScreenSize":case "getOutFboSize":return screen;
-            case "getMaskTexId":return subject;
-            case "getMaskTexIds":return Collections.nCopies(images.size(),subject);
-            case "getMaskTexSize":return subjectSize;
-            case "getMaskTexFromRect":return new Rect(0,0,subjectSize.getWidth(),subjectSize.getHeight());
-            case "getDoodleMaskTexId":return doodle;
-            case "getDoodleMaskTexSize":return doodleSize;
-            case "getDoodleMaskTexFromRect":return new Rect(0,0,doodleSize.getWidth(),doodleSize.getHeight());
+            case "getMaskTexId":return mask(subject);
+            case "getMaskTexIds":return Collections.nCopies(images.size(),mask(subject));
+            case "getMaskTexSize":return maskSize(subject,subjectSize);
+            case "getMaskTexFromRect":{Size size=maskSize(subject,subjectSize);return new Rect(0,0,size.getWidth(),size.getHeight());}
+            case "getDoodleMaskTexId":return mask(doodle);
+            case "getDoodleMaskTexSize":return maskSize(doodle,doodleSize);
+            case "getDoodleMaskTexFromRect":{Size size=maskSize(doodle,doodleSize);return new Rect(0,0,size.getWidth(),size.getHeight());}
             case "getExpandStatus":return Collections.nCopies(images.size(),0);
             case "getExpandTexs":return Collections.nCopies(images.size(),0);
             case "getExpandTexSizes":return sizes;

@@ -337,8 +337,11 @@ final class OfficialEditor implements AutoCloseable {
             if(aod){sailControls.setVisibility(options.cosmic==0&&options.aod==0?View.VISIBLE:View.GONE);bindingSail=true;sailSwitch.setChecked(options.sailContinuousAod);bindingSail=false;sailSwitch.setEnabled(!busy);}
             ((TextView)ui.find(container,"tv_title")).setText(aod?"AOD":mode==1?"Texture":"Effects");
             if(aod){
-                // With a live wallpaper there is no photo to change, and its own AOD takes the place of the full-screen photo.
-                if(options.cosmic!=0)choices.add(new Choice(-1,"Meizu original","alive_photo_wallpaper_aod_fullscreen.png"));
+                // The AOD of a live wallpaper takes the place of the full-screen photo.
+                if(options.cosmic!=0){
+                    choices.add(new Choice(-10,"AOD photo","ic_wallpaper_picker"));
+                    choices.add(new Choice(-13,"Live wallpaper","ic_wallpaper_picker"));
+                    choices.add(new Choice(-1,options.livePhoto(0)?"Full-screen AOD":"Meizu original","alive_photo_wallpaper_aod_fullscreen.png"));}
                 else if(options.pairedFrame()){
                     choices.add(new Choice(-10,"Frame photo","ic_wallpaper_picker"));
                     choices.add(new Choice(-11,"Framing","ic_wallpaper_texture_btn_icon"));
@@ -389,7 +392,7 @@ final class OfficialEditor implements AutoCloseable {
             Choice choice=panel.choices.get(position);View view=cell.itemView;
             boolean live=options.cosmic!=0;
             int selected=panel.aod?live?options.liveAod:options.aod:mode==1?live?options.liveLock:options.lock:live?options.liveHome:options.home;
-            view.setSelected(choice.value>=-1?choice.value==selected:choice.value==(options.ownAodPhoto()?-10:-13));
+            view.setSelected(choice.value>=-1?choice.value==selected:choice.value==((live?options.livePhoto(0):options.ownAodPhoto())?-10:-13));
             view.setEnabled(!busy);view.setAlpha(busy?.5f:1);view.setFocusable(true);
             view.setContentDescription(choice.title+(view.isSelected()?", selected":""));
             TextView label=(TextView)ui.find(view,"tv_label");label.setText(choice.title);label.setTextColor(-1);

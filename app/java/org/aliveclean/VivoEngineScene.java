@@ -30,6 +30,8 @@ final class VivoEngineScene implements AutoCloseable {
     private final VivoWallpaperZoom zoom=new VivoWallpaperZoom();
     private final VivoWallpaperDim dim=new VivoWallpaperDim();
     private final VivoDimPass dimPass=new VivoDimPass();
+    private final VivoPhotoFade fade=new VivoPhotoFade();
+    private boolean drawn,fades;
     private float nightLevel=1,aodMask=.5f;
     private volatile float drawnScale=1;
 
@@ -61,6 +63,10 @@ final class VivoEngineScene implements AutoCloseable {
             if(family==VivoOptions.RASTER)layer.slotCrops(options);
             if(videoRaster())layer.video(api,runtime.getFilesDir(),options);
             if(family==VivoOptions.RASTER)layer.clips(runtime.getFilesDir(),options,displayP3,invalidate);
+            for(int i=0;i<2;i++)if(options.ownIndex(i*2)==i)try{
+                Bitmap photo=VivoImages.file(runtime,options.own[i]);
+                try{layer.own(api,render,i,photo,options.ownSlots[i].viewport(),displayP3);}finally{photo.recycle();}
+            }catch(java.io.IOException e){android.util.Log.w("AliveClean","Photo of one screen unavailable",e);}
             layerContract=layer.proxy;Class<?> layerType=api.type("com.android.systemui.plugins.IVAGLayer");
             if(family==VivoOptions.LIQUID){
                 Object config=api.make("D3.a",new Class<?>[0]);
@@ -168,15 +174,16 @@ final class VivoEngineScene implements AutoCloseable {
     }
     void mode(int next,boolean animate){transition(next,animate,nightLevel,aodMask);}
     void transition(int next,boolean animate,float night,float mask){
+        if(mode!=next)fades=animate&&visible;
         mode=next;nightLevel=night;aodMask=options.aodEffect<0?mask:0;long now=visible?System.nanoTime():0L;
         zoom.mode(next,animate,now);dim.target(nightLevel,aodMask,next,animate,now);updateAnimation();
     }
-    void finish(){zoom.pause();dim.pause();}
+    void finish(){zoom.pause();dim.pause();fade.stop();}
     void darkWallpaper(boolean dark,boolean animate){nightLevel=dark?.76f:1f;dim.target(nightLevel,aodMask,mode,animate,visible?System.nanoTime():0L);invalidate.run();}
     // A photo effect for AOD brings its own size and darkness.
     private static boolean zooms(VivoOptions o){return o.wallpaperZoom&&o.aodEffect<0;}
     boolean animateInAod(){return options.animateInAod();}
-    boolean transitionActive(){return zoom.active()||dim.active();}
+    boolean transitionActive(){return zoom.active()||dim.active()||fade.active();}
     boolean updateSensitivity(VivoOptions next){
         if(closed||!options.sameScene(next))return false;
         if(options.wallpaperZoom!=next.wallpaperZoom){zoom.enabled(zooms(next),mode,System.nanoTime());invalidate.run();}
@@ -187,7 +194,30 @@ final class VivoEngineScene implements AutoCloseable {
         return true;
     }
     void draw()throws Exception{
-        drain();layer.updateClips();api.call(render,"glSurfaceDraw");
+        drain();
+        if(layer.available(options.ownIndex(mode))!=layer.current()){
+            // One more frame of the old photo, as it moves now, to fade out from.
+            boolean soft=drawn&&fades;if(soft)paint();
+            if(selectPhoto()){if(soft)fade.start(width,height,System.nanoTime());else fade.stop();}
+        }
+        paint();drawn=true;
+    }
+    /** Lets the running effect continue with the photo of the current screen. */
+    private boolean selectPhoto()throws Exception{
+        if(!layer.select(options.ownIndex(mode)))return false;
+        int i=layer.current();
+        if(liquidMask!=null&&options.area!=4){
+            liquidWeights(api.call(controller,"getConfig"),i<0?options.viewport():options.ownSlots[i].viewport());
+            api.call(controller,"onGLSurfaceChanged",new Class<?>[]{int.class,int.class},width,height);
+        }
+        reloadPhoto();return true;
+    }
+    private void reloadPhoto()throws Exception{
+        api.call(controller,family==VivoOptions.FLASH?"e":"reLoadSource",new Class<?>[]{api.type("com.android.systemui.plugins.IVAGLayer")},layerContract);
+        if(family==VivoOptions.FLASH)layer.bindLiveFlashMask(api,render,controller,options.area);
+    }
+    private void paint()throws Exception{
+        layer.updateClips();api.call(render,"glSurfaceDraw");
         Object matrix=api.call(render,"getMatrixManager");
         float scale=zoom.sample(System.nanoTime());
         drawnScale=scale;
@@ -204,6 +234,7 @@ final class VivoEngineScene implements AutoCloseable {
             if(family==VivoOptions.FLASH)drawFlash();else api.call(controller,"onGLSurfaceDraw");
         }finally{api.call(matrix,"b");}
         dimPass.draw(dim.sample(System.nanoTime()),width,height);
+        fade.draw(width,height,System.nanoTime());
     }
     private boolean uprightLiquid(){return family==VivoOptions.LIQUID&&options.style==1;}
     private boolean videoRaster(){return family==VivoOptions.RASTER&&!options.video.isEmpty();}
@@ -227,13 +258,17 @@ final class VivoEngineScene implements AutoCloseable {
         crop(viewport,true);
     }
     void crop(PhotoViewport viewport,boolean finish)throws Exception{
+        if(selectPhoto())fade.stop();
         layer.crop(viewport);
         if(finish&&family==VivoOptions.LIQUID&&liquidMask!=null){
             liquidWeights(api.call(controller,"getConfig"),viewport);
             api.call(controller,"onGLSurfaceChanged",new Class<?>[]{int.class,int.class},width,height);
         }
-        api.call(controller,family==VivoOptions.FLASH?"e":"reLoadSource",new Class<?>[]{api.type("com.android.systemui.plugins.IVAGLayer")},layerContract);
-        if(family==VivoOptions.FLASH)layer.bindLiveFlashMask(api,render,controller,options.area);
+        reloadPhoto();
+        if(layer.current()>=0){
+            VivoOptions.Slot slot=options.ownSlots[layer.current()];slot.x=viewport.centerX();slot.y=viewport.centerY();slot.zoom=viewport.zoom();
+            invalidate.run();return;
+        }
         options.x=viewport.centerX();options.y=viewport.centerY();options.zoom=viewport.zoom();
         if(family==VivoOptions.RASTER)for(VivoOptions.Slot slot:options.slots){slot.x=options.x;slot.y=options.y;slot.zoom=options.zoom;}
         invalidate.run();
@@ -244,7 +279,10 @@ final class VivoEngineScene implements AutoCloseable {
         int w=liquidMask.getWidth(),h=liquidMask.getHeight();
         Rect rect=new Rect(Math.round(crop.left()*w),Math.round(crop.top()*h),Math.round((crop.left()+crop.width())*w),Math.round((crop.top()+crop.height())*h));
         int columns=width<height?20:Math.round(20f*width/height),rows=width<height?Math.round(20f*height/width):20;
-        float[] weights=(float[])api.type("Q3.c").getMethod("k",Bitmap.class,Rect.class,int.class,int.class).invoke(null,liquidMask,rect,columns,rows);
+        Bitmap mask=liquidMask;
+        if(layer!=null&&layer.current()>=0){mask=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);mask.eraseColor(Color.WHITE);rect=new Rect(0,0,64,64);}
+        float[] weights=(float[])api.type("Q3.c").getMethod("k",Bitmap.class,Rect.class,int.class,int.class).invoke(null,mask,rect,columns,rows);
+        if(mask!=liquidMask)mask.recycle();
         api.set(config,"b",weights);
         // Vivo's live SpringLatticeEffectStrategy reads effect.maskWeights;
         // the separate eye-button strategy reads b. Keep both contracts identical.
@@ -278,7 +316,7 @@ final class VivoEngineScene implements AutoCloseable {
         try{shutdown.get(3,TimeUnit.SECONDS);if(family==VivoOptions.FLASH){FutureTask<Void> barrier=new FutureTask<>(()->null);main.post(barrier);barrier.get(3,TimeUnit.SECONDS);}drain();
             if(family==VivoOptions.RASTER&&controller!=null){Object res=api.get(controller,"b");api.call(controller,"destroy");if(res!=null&&!videoRaster())((ExecutorService)api.get(res,"h")).shutdownNow();}
         }catch(Exception e){android.util.Log.w("AliveClean","Vivo renderer release incomplete",e);}
-        closed=true;main.removeCallbacksAndMessages(null);glTasks.clear();dimPass.close();if(layer!=null){layer.close();layer=null;}if(liquidMask!=null){liquidMask.recycle();liquidMask=null;}
+        closed=true;main.removeCallbacksAndMessages(null);glTasks.clear();dimPass.close();fade.close();if(layer!=null){layer.close();layer=null;}if(liquidMask!=null){liquidMask.recycle();liquidMask=null;}
         // A deleted but still-current program can survive until the next renderer
         // binds another one. Do not let Vivo's FBO helper try to restore that name.
         android.opengl.GLES30.glUseProgram(0);android.opengl.GLES30.glBindVertexArray(0);

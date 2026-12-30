@@ -67,8 +67,9 @@ public final class HomePositionActivity extends Activity implements TextureView.
     }
     /** Photos can move within their own size; everything else is drawn for the screen and needs some zoom first. */
     private void loadSize(SceneOptions options,Point screen){
-        if(options.cosmic!=0||options.vivo!=null){measure(screen.x,screen.y,screen.x,screen.y);return;}
-        File file=new File(getFilesDir(),options.followLock?options.photo:options.homePhoto);
+        boolean livePhoto=options.vivo==null&&options.livePhoto(2);
+        if(!livePhoto&&options.cosmic!=0||options.vivo!=null){measure(screen.x,screen.y,screen.x,screen.y);return;}
+        File file=new File(getFilesDir(),livePhoto?options.livePhotos[2]:options.followLock?options.photo:options.homePhoto);
         if(!file.isFile())return;
         new Thread(()->{try{
             int[] size=new int[2];

@@ -1,6 +1,6 @@
 """Photo effects over a Vivo wallpaper and the home screen position, on a running emulator with root and the app installed.
 
-Usage: mix.py OUTPUT_DIR [PACKAGE] [vivo|photos|live]. Fails if the renderer reports an error or a picture stays the same where it has to change.
+Usage: mix.py OUTPUT_DIR [PACKAGE] [vivo|liquid|photos|live]. Fails if the renderer reports an error or a picture stays the same where it has to change.
 Prints one small overview picture as base64 (between SHEET lines), so the result can be judged from the job log alone.
 """
 import base64,io,pathlib,re,subprocess,sys,time
@@ -9,7 +9,7 @@ from PIL import Image,ImageChops,ImageDraw,ImageStat
 
 OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
 PACKAGE=sys.argv[2] if len(sys.argv)>2 else 'org.openalives'
-PARTS=sys.argv[3:] or ['vivo','photos','live']
+PARTS=sys.argv[3:] or ['vivo','liquid','photos','live']
 shots,problems,stalls=[],[],[]
 def adb(*args,binary=False):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=200);return r.stdout if binary else r.stdout.decode('utf-8','replace')
@@ -120,7 +120,24 @@ def run():
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
     # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
     modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
-    for part in PARTS:{'vivo':vivo,'photos':photos,'live':live}[part]()
+    for part in PARTS:{'vivo':vivo,'liquid':liquid,'photos':photos,'live':live}[part]()
+def liquid():
+    # A photo of its own for AOD and home screen under the liquid effect; first in the editor, then applied.
+    for attempt in range(4):
+        shell(f'am force-stop {PACKAGE}');expected();shell('logcat -c');start('VivoEditorActivity','--ei family 1',20)
+        w,h=(lock:=shot('liquid')).size;middle=(w//4,h//4,w*3//4,h//2)
+        if len(set(lock.crop(middle).resize((16,16)).getdata()))>=8:break
+        renderer('liquid')
+        if not lacking(adb('logcat','-d')):problems.append('liquid shows no picture');break
+        print('moved without ES 3.2, starting again');shell('logcat -c')
+    else:problems.append('liquid never showed a picture')
+    tap('AOD',wait=4);shared=shot('liquid-aod-shared');tap('AOD photo',wait=3);pick(3);aod=shot('liquid-aod',3);differ(shared,aod,middle,3,'liquid AOD photo of its own')
+    tap('Lock screen',wait=0);shot('liquid-waking',0);alike(lock,shot('liquid-lock',4),middle,'liquid lock photo after choosing an AOD photo',6)
+    tap('Launcher',wait=4);tap('Home photo',wait=3);pick(9);home=shot('liquid-home',3);differ(lock,home,middle,3,'liquid home photo of its own')
+    tap('Lock screen',wait=0);shot('liquid-fading',0);alike(lock,shot('liquid-lock-again',4),middle,'liquid lock photo after choosing a home photo',6)
+    tap('AOD',wait=5);alike(aod,shot('liquid-aod-again'),middle,'liquid AOD photo after choosing a home photo',6)
+    tap('Launcher',wait=5);tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
+    shell('input keyevent HOME');pin(shot('liquid-phone-home',6),False)
 def vivo():
     for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
         for attempt in range(4):

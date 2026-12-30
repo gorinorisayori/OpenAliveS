@@ -46,7 +46,7 @@ final class VivoImages implements AutoCloseable {
     static Bitmap slot(Context host,VivoEngineRuntime runtime,VivoOptions options,int index)throws IOException{
         return index<options.photos.size()?file(host,options.photos.get(index)):asset(runtime,"vivo/default/raster-"+index+".jpg");
     }
-    private static Bitmap file(Context host,String name)throws IOException{
+    static Bitmap file(Context host,String name)throws IOException{
         File f=new File(host.getFilesDir(),name);
         if(!name.matches("vivo-[A-Za-z0-9._-]+"))throw new IOException("Invalid image path");
         return ImageDecoder.decodeBitmap(ImageDecoder.createSource(f),(decoder,info,s)->{

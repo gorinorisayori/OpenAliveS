@@ -16,6 +16,9 @@ final class SceneOptions {
     final int orbTint,bubbleTint;
     /** Effects over a live wallpaper: AOD (-1 is the wallpaper's own), lock screen and home screen. */
     final int liveAod,liveLock,liveHome;
+    /** Photos that replace the live wallpaper on AOD, lock screen and home screen; empty where it stays. */
+    final String[] livePhotos=new String[3];
+    static final String[] LIVE_PHOTOS={"live_photo_aod","live_photo_lock","live_photo_home"};
     final HomePose.Settings homePose;
     final int stereoSensitivity;
     final boolean stereoAodAnimation;
@@ -34,6 +37,7 @@ final class SceneOptions {
         int effect=prefs.getInt("live_aod",-1);liveAod=effect==0||PhotoStyle.supported(effect)?effect:-1;
         effect=prefs.getInt("live_lock",0);liveLock=effect>=0&&effect<=3?effect:0;
         effect=prefs.getInt("live_home",6);liveHome=effect>=6&&effect<=9?effect:6;
+        for(int i=0;i<3;i++){String n=prefs.getString(LIVE_PHOTOS[i],"");livePhotos[i]=n!=null&&n.matches("photo-[A-Za-z0-9._-]+")?n:"";}
         homePose=readPose(prefs);
         stereoSensitivity=Math.max(-50,Math.min(50,prefs.getInt("stereo_sensitivity",0)));
         stereoAodAnimation=prefs.getBoolean("stereo_aod_animation",true);
@@ -80,8 +84,9 @@ final class SceneOptions {
     /** Whether the live wallpaper uses the chosen colors. */
     boolean colored(){return CustomColors.custom(cosmic)||CustomColors.colorable(cosmic)&&cosmic==(CustomColors.bubbles(cosmic)?bubbleTint:orbTint);}
     /** Whether a live wallpaper has effects of the photo editor on top. */
-    boolean liveMixed(){return cosmic!=0&&(liveAod>=0||liveLock!=0||liveHome!=6);}
-    boolean sameLiveEffects(SceneOptions o){return liveAod==o.liveAod&&liveLock==o.liveLock&&liveHome==o.liveHome;}
+    boolean liveMixed(){return cosmic!=0&&(liveAod>=0||liveLock!=0||liveHome!=6||livePhoto(0)||livePhoto(1)||livePhoto(2));}
+    boolean livePhoto(int scene){return cosmic!=0&&!livePhotos[scene].isEmpty();}
+    boolean sameLiveEffects(SceneOptions o){return liveAod==o.liveAod&&liveLock==o.liveLock&&liveHome==o.liveHome&&java.util.Arrays.equals(livePhotos,o.livePhotos);}
     static boolean supportedCosmic(int c){return c==1||c==3||c==4||(c>=6&&c<=CustomColors.ORB)||(c>=101&&c<=105)||(c>=201&&c<=CustomColors.BUBBLES)||(c>=301&&c<=303)||(c>=401&&c<=403)||(c>=501&&c<=503);}
     boolean pairedFrame(){return aod==1&&framePair;}
     /** Whether the home screen shows a photo of its own. */
@@ -101,6 +106,7 @@ final class SceneOptions {
             .putInt("orb_color",orbColor).putInt("orb_background",orbBackground)
             .putInt("orb_tint",orbTint).putInt("bubble_tint",bubbleTint)
             .putInt("live_aod",liveAod).putInt("live_lock",liveLock).putInt("live_home",liveHome)
+            .putString(LIVE_PHOTOS[0],livePhotos[0]).putString(LIVE_PHOTOS[1],livePhotos[1]).putString(LIVE_PHOTOS[2],livePhotos[2])
             .putInt("stereo_sensitivity",stereoSensitivity).putBoolean("stereo_aod_animation",stereoAodAnimation)
             .putBoolean("cosmic_continuous_aod",cosmicContinuousAod)
             .putBoolean("cosmic_continuous_home",cosmicContinuousHome)

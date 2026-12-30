@@ -1,9 +1,15 @@
+0.4.44-samsung.8: photos of their own for the Vivo and Meizu live wallpapers.
+
+- **Vivo** (liquid, lenticular, flash card): choose **AOD photo** in the AOD tab and **Home photo** in the Launcher tab. The effect keeps running on each photo, and the photos fade into each other. Every photo has its own zoom and position. With liquid and flash card, the effect covers all of a separate photo, because subject and custom areas belong to the shared one. With lenticular, a separate photo replaces the cover; the other two pictures stay. A tilt video cannot have separate photos.
+- **Meizu live wallpapers**: AOD, lock screen and home screen can each show a photo instead of the live wallpaper, which stays on the others. Choose it with **AOD** > **Style** > **AOD photo**, or with the wallpaper button of the other two tabs. AOD animations, lock textures and launcher effects work on these photos too.
+- Only liquid was tested on the emulator. Lenticular, flash card and the Meizu live wallpapers were not. Super wallpapers from Xiaomi are unchanged.
+
 0.4.44-samsung.7: a photo of its own for AOD, lock screen and home screen.
 
 - In the photo editor, **AOD** > **Style** now has **AOD photo**, for a photo that only AOD shows, and **Same as lock**. The home screen already had its own photo under **Launcher**. So all three can be different, or share the lock screen's photo. When waking, the AOD photo fades to the lock screen's while the animation opens.
 - Leave Light, which already has a separate framed photo, now also allows different photos for lock and home. If you had chosen a home photo with another AOD style, it now appears with Leave Light too; tap **Follow Lockscreen** under **Launcher** to go back to the lock screen's photo.
 - Editors that stay open in the background no longer load every change at the same time, which could end the app for lack of memory.
-- Nothing changes until you choose a separate photo. Live wallpapers still use one wallpaper for all three.
+- Nothing changes until you choose a separate photo.
 - The owner of the Galaxy A36 confirmed that fingerprint unlock, liquid on the lock screen and the custom colors of samsung.6 work.
 
 0.4.44-samsung.6: all three tabs and own colors for the Meizu live wallpapers.
