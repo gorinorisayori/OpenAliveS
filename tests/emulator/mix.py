@@ -81,14 +81,14 @@ def unlock():
     for d in '1234':tap(d,wait=.2)
     tap('Enter|OK',wait=0)
 def showing():return 'isKeyguardShowing=true' in shell('dumpsys window')
-def pin(home):
+def pin(home,moving=True):
     # A lock screen with a real PIN: the liquid has to move there, and the home scene has to follow the unlock.
     w,h=home.size;area=(w//5,h*2//5,w*4//5,h*3//5);lower=(w//4,h//3,w*3//4,h*3//5);print(shell('locksettings set-pin 1234'))
-    moves('moving-home',area,0)
+    if moving:moves('moving-home',area,0)
     for attempt in range(2):
         shell('input keyevent SLEEP');time.sleep(9);shell('input keyevent WAKEUP');time.sleep(2);print('keyguard',showing())
         if not showing():problems.append('no lock screen with a PIN')
-        if attempt==0:moves('moving-pin-lock',area,.3 if modern else 0)
+        if moving and attempt==0:moves('moving-pin-lock',area,.3 if modern else 0)
         locked=shot('pin-lock');differ(home,locked,lower,2,'lock scene behind the PIN lock')
         unlock();shot('pin-unlocking',0);back=shot('pin-home',4);differ(locked,back,lower,2,'home scene after the PIN')
         close=sum(ImageStat.Stat(ImageChops.difference(home.crop(lower),back.crop(lower))).mean)/3;print('DIFF home again',round(close,1))
@@ -108,8 +108,8 @@ def stages():
     tap('Lock screen|Lock',wait=5);alike(lock,shot('own-lock-again'),middle,'lock photo after choosing a home photo')
     tap('AOD',wait=6);alike(aod,shot('own-aod-again'),top,'AOD photo after choosing a home photo',.4)
     tap('Launcher',wait=5);tap('Apply( to)?');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
-    shell('input keyevent HOME');applied=shot('own-phone-home',5);shell('input keyevent SLEEP');time.sleep(10);shell('input keyevent WAKEUP');shot('own-phone-waking',0);locked=shot('own-phone-lock',4)
-    differ(applied,locked,middle,3,'applied lock and home photos');shell('wm dismiss-keyguard');alike(applied,shot('own-phone-home-again',5),middle,'applied home photo after unlocking')
+    # Without a PIN the emulator has no lock screen and wakes up on the home screen.
+    shell('input keyevent HOME');pin(shot('own-phone-home',5),False)
     # Leave Light has a framed photo; lock and home keep theirs. Then AOD goes back to the lock screen photo.
     start('MainActivity','--ez photo_editor true --ei scene 0',12);tap('Style');tap('Leave Light',wait=7);shot('own-leave-light');shell('input keyevent BACK');time.sleep(1)
     tap('Lock screen|Lock',wait=6);alike(lock,shot('own-leave-light-lock'),middle,'lock photo with Leave Light')
