@@ -88,7 +88,8 @@ jobs:
         run: |
           sudo apt-get install -y -qq python3-pil >/dev/null
           package=$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump packagename "$RUNNER_TEMP"/apk/*.apk)
-          adb install -r "$RUNNER_TEMP"/apk/*.apk
+          # An incremental install still loads parts of the app over the connection that the test restarts for root.
+          adb install --no-incremental -r "$RUNNER_TEMP"/apk/*.apk
           python3 tests/emulator/mix.py out/mix "$package" ${{ matrix.part }}
       - if: '!cancelled()'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
