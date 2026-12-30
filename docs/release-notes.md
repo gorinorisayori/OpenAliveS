@@ -1,3 +1,8 @@
+0.4.44-samsung.3: update check. **Not yet confirmed on a phone.**
+
+- The home page looks for a newer build of this fork at most every 12 hours, and when you tap **Check for updates**. A build signed with the same key can be downloaded and installed from the app; Android still asks you to confirm. For a build with another key, the app explains that the old one has to be uninstalled first and opens the release page.
+- The app now needs internet access and the permission to install apps. Its only connection is to `api.github.com`; the network configuration gives the bundled vendor renderers no trusted certificates for other hosts. Downloads run in the system's download service, and the SHA-256 is compared before installing.
+
 0.4.44-samsung.2: custom colors and a more patient apply check. **Applying is not yet confirmed on a phone.**
 
 - New live wallpapers **Custom Bubbles** and **Custom Orb**: tap **Colors** in the editor to choose the main and background colors from presets, sliders or a color code. The preview follows while you choose. They use the layout and motion of Ramune Soda and Nebula Green; all original wallpapers are unchanged.

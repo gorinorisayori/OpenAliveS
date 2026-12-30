@@ -11,6 +11,7 @@ import java.util.ArrayList;
 public final class HomeActivity extends Activity {
     private SettingsUi ui;
     private HomeActivationStatus activation;
+    private Updates updates;
     private final ArrayList<HomeScenePreview> previews=new ArrayList<>();
     private int previewLoad;
     @Override public void onCreate(Bundle state){
@@ -36,7 +37,11 @@ public final class HomeActivity extends Activity {
             TextView credit=new TextView(this);credit.setText(R.string.credit);credit.setTextSize(11);credit.setGravity(Gravity.CENTER);
             credit.setTextColor(ui.color("colorOnSurface"));credit.setAlpha(.55f);
             int side=Math.round(16*getResources().getDisplayMetrics().density),edge=Math.round(6*getResources().getDisplayMetrics().density);
-            credit.setPadding(side,edge,side,edge);screen.addView(credit,new LinearLayout.LayoutParams(-1,-2));
+            credit.setPadding(side,edge,side,0);screen.addView(credit,new LinearLayout.LayoutParams(-1,-2));
+            updates=new Updates(this);
+            TextView version=new TextView(this);version.setText("Version "+Updates.installed(this)+" · Check for updates");version.setTextSize(12);version.setGravity(Gravity.CENTER);
+            version.setTextColor(ui.color("colorOnSurface"));version.setAlpha(.8f);version.setPadding(side,edge,side,edge*2);version.setMinHeight(edge*6);
+            version.setOnClickListener(v->updates.check(true));screen.addView(version,new LinearLayout.LayoutParams(-1,-2));
             // Keep native constraints; GONE rows collapse using the official chain.
             String[] hidden={"appearance_manage_tips",
                 "system_more_breath_lamp","system_text_wallpaper","system_more_alive","system_more_weather",
@@ -137,13 +142,13 @@ public final class HomeActivity extends Activity {
         if(photo)intent.putExtra("photo_editor",true);startActivity(intent);
     }
     @Override protected void onResume(){super.onResume();int request=++previewLoad;
-        if(activation!=null)activation.start();
+        if(activation!=null)activation.start();if(updates!=null)updates.start();
         new Thread(()->{
             XiaomiHomePreview.Card[] cards;
             try{cards=XiaomiHomePreview.load(this);}catch(Exception error){android.util.Log.w("OpenAliveXiaomi","Home wallpaper selection",error);cards=new XiaomiHomePreview.Card[3];}
             XiaomiHomePreview.Card[] selected=cards;runOnUiThread(()->{if(isDestroyed()||request!=previewLoad)return;for(int i=0;i<previews.size();i++)previews.get(i).start(selected[i]);});
         },"HomeWallpaperPreviews").start();
     }
-    @Override protected void onPause(){previewLoad++;if(activation!=null)activation.stop();for(HomeScenePreview preview:previews)preview.stop();super.onPause();}
-    @Override protected void onDestroy(){if(activation!=null)activation.close();super.onDestroy();}
+    @Override protected void onPause(){previewLoad++;if(updates!=null)updates.stop();if(activation!=null)activation.stop();for(HomeScenePreview preview:previews)preview.stop();super.onPause();}
+    @Override protected void onDestroy(){if(updates!=null)updates.close();if(activation!=null)activation.close();super.onDestroy();}
 }

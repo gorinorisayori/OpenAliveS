@@ -37,6 +37,8 @@ Samsung support is written for the Galaxy A36 on One UI 9 (Android 17). **It pas
 
 **ColorOS:** root and LSPosed are required. Enable the module for System Framework, System UI and Wallpapers & style (`com.oplus.wallpapers`), reboot, then open the app and apply a wallpaper. The original author developed this mainly on ColorOS 17 and also reports 17.0.202 as supported.
 
+**Updates:** the home page checks GitHub for a newer build of this fork and shows a message. Builds signed with the same key can be downloaded and installed from there. This is the app's only network access.
+
 Test builds come from the [Actions page](https://github.com/gorinorisayori/OpenAliveS/actions) of this fork. Releases, if any, are on its [Releases page](https://github.com/gorinorisayori/OpenAliveS/releases). The original ColorOS builds are on [Maga-King's Releases page](https://github.com/Maga-King/OpenAlive/releases). To build it yourself, see [BUILD.md](BUILD.md).
 
 ## License and credits

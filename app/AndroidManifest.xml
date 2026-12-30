@@ -1,7 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aliveclean" android:versionCode="61" android:versionName="0.4.44-samsung.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aliveclean" android:versionCode="62" android:versionName="0.4.44-samsung.3">
   <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.SET_WALLPAPER"/>
   <uses-permission android:name="android.permission.AMBIENT_WALLPAPER"/>
+  <!-- The update check on the home page; res/xml/network.xml limits it to GitHub. -->
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
   <uses-feature android:name="android.software.live_wallpaper" android:required="true"/>
   <queries>
@@ -32,7 +35,7 @@
     <intent><action android:name="android.intent.action.PICK"/><data android:mimeType="video/*"/></intent>
     <intent><action android:name="android.intent.action.OPEN_DOCUMENT"/><data android:mimeType="image/*"/></intent>
   </queries>
-  <application android:label="OpenAlive" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:extractNativeLibs="true" android:supportsRtl="true" android:forceQueryable="true">
+  <application android:label="OpenAlive" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:extractNativeLibs="true" android:supportsRtl="true" android:forceQueryable="true" android:networkSecurityConfig="@xml/network">
     <meta-data android:name="xposedmodule" android:value="true"/>
     <meta-data android:name="xposedminversion" android:value="82"/>
     <meta-data android:name="xposeddescription" android:value="OpenAlive · optional AOD, lock and home extras for the active wallpaper"/>
@@ -62,6 +65,7 @@
     <activity android:screenOrientation="portrait" android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Clean.Editor"/>
     <activity android:screenOrientation="portrait" android:name=".FrameCropActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
     <activity android:screenOrientation="portrait" android:name=".PhotoCropActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
+    <receiver android:name=".UpdateReceiver" android:exported="false"/>
     <provider android:name=".SceneProvider" android:authorities="org.aliveclean.scene" android:exported="true" android:permission="android.permission.STATUS_BAR"/>
     <provider android:name=".NativeClockStatusProvider" android:authorities="org.aliveclean.clock.runtime" android:exported="true" android:directBootAware="true"/>
     <service android:name=".CleanWallpaper" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">

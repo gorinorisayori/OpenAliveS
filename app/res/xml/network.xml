@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the update check may connect. The bundled vendor renderers run in the same app, so every
+     other host is left without trusted certificates. Downloads run in the system's own service. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors/>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">api.github.com</domain>
+        <trust-anchors><certificates src="system"/></trust-anchors>
+    </domain-config>
+</network-security-config>

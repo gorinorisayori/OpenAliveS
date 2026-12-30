@@ -1,6 +1,6 @@
 """Build the published source/assets on Linux or Windows without a local ROM tree."""
 from pathlib import Path
-import hashlib,json,os,shutil,struct,subprocess,sys,urllib.request,zipfile
+import hashlib,json,os,re,shutil,struct,subprocess,sys,urllib.request,zipfile
 import xml.etree.ElementTree as ET
 from apk_layout import RESOURCE_ALIGNMENT,write_entry,verify_apk
 
@@ -54,7 +54,7 @@ for library in ort_native:
         if struct.unpack_from('<I',data,offset)[0]==1 and struct.unpack_from('<Q',data,offset+48)[0]<16384:
             raise ValueError('Native runtime must support 16 KB pages: '+library.name)
 
-for script in ['check_layout.py','check_wallpaper_picker.py','check_custom_colors.py','check_clock_scope.py','check_xiaomi_assets.py','check_xiaomi_desktop.py','check_xiaomi_aod_density.py','check_unlock_handoff.py','check_fingerprint_clock.py','check_fingerprint_clock_mask.py']:run(sys.executable,ROOT/'tools'/script)
+for script in ['check_layout.py','check_wallpaper_picker.py','check_custom_colors.py','check_updates.py','check_clock_scope.py','check_xiaomi_assets.py','check_xiaomi_desktop.py','check_xiaomi_aod_density.py','check_unlock_handoff.py','check_fingerprint_clock.py','check_fingerprint_clock_mask.py']:run(sys.executable,ROOT/'tools'/script)
 if WIN:
     linux='/mnt/'+ROOT.drive[0].lower()+ROOT.as_posix()[2:]
     # Local Windows builds use the existing WSL NDK; CI builds directly on Linux.
@@ -122,9 +122,14 @@ if not key.exists():
         '-alias',alias,'-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=OpenAlive Development',env=env)
 run(JAVA/('java'+EXE),'-jar',BT/'lib/apksigner.jar','sign','--alignment-preserved','true','--ks',key,
     '--ks-pass','env:OPENALIVE_STORE_PASSWORD','--ks-key-alias',alias,'--out',apk,OUT/'aligned.apk',env=env)
-run(JAVA/('java'+EXE),'-jar',BT/'lib/apksigner.jar','verify','--verbose','--print-certs',apk)
+certificates=subprocess.run([str(a) for a in [JAVA/('java'+EXE),'-jar',BT/'lib/apksigner.jar','verify','--verbose','--print-certs',apk]],
+    cwd=ROOT,check=True,stdout=subprocess.PIPE,text=True).stdout
+print(certificates)
+# The app compares this with its own certificate before it offers an update.
+signers=set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})',certificates))
+if len(signers)!=1:raise ValueError('Expected exactly one signing certificate')
 run(BT/('zipalign'+EXE),'-c','-p',RESOURCE_ALIGNMENT,apk)
-report={'version':version,'apk':apk.name,'sha256':sha(apk),'bytes':apk.stat().st_size,'resource_tables':verify_apk(apk),
+report={'version':version,'apk':apk.name,'sha256':sha(apk),'bytes':apk.stat().st_size,'signer':signers.pop(),'resource_tables':verify_apk(apk),
         'executables':{'classes.dex':sha(OUT/'dex/classes.dex'),'classes2.dex':sha(VENDOR/'editor-ui.dex'),'libalive_clean.so':sha(native)}}
 report['executables'].update({p.name:sha(p) for p in ort_native})
 with zipfile.ZipFile(apk) as z:

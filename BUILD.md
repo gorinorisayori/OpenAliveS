@@ -12,11 +12,19 @@ If the repository has no signing secret, each build creates a new key and throws
 
 To get builds that update each other, create one keystore, keep it outside the repository, and add it as the repository secrets `OPENALIVE_KEYSTORE_B64` (the file in Base64) and `OPENALIVE_STORE_PASSWORD`. The key alias must be `development`. Never commit a keystore or a password.
 
+On a computer with a JDK, this creates the keystore. It asks for a password twice; use the same one for the `OPENALIVE_STORE_PASSWORD` secret:
+
+```bash
+keytool -genkeypair -keystore openalive.jks -alias development -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=OpenAlive"
+```
+
+Keep a backup of the file and the password. If either is lost, later builds cannot update installed ones.
+
 ### Releases
 
 Only `v*` tags, or a manual run with `release` ticked, publish a signed release. That needs the signing secret and a passing `python tools/verify_release.py`: the APK, SHA256SUMS, MD5SUMS and build-report.json must match the reviewed local build recorded in `release/expected.json`, byte for byte. If anything differs, nothing is published, and the build artifact can still be downloaded. `release/expected.json` still describes the original author's 0.4.43-preview; replace it with the hashes of a reviewed local build before the first release of this fork.
 
-For phone tests, a manual run with a `test_tag` such as `test-1` publishes the APK of that run as a pre-release, with its SHA-256. It skips the signing secret and the byte-for-byte check, so it is not a verified release. Without the secret, every test build has a new one-time key, and the previous one must be uninstalled first.
+For phone tests, a manual run with a `test_tag` such as `test-1` publishes the APK of that run as a pre-release, with its SHA-256. It skips the signing secret and the byte-for-byte check, so it is not a verified release. The notes end with the SHA-256 of the signing certificate. The app's update check reads that line and offers an update in the app only if the key matches. Raise `versionCode` and the last number of `versionName` for each published build, because the check compares version numbers. Without the secret, every test build has a new one-time key, and the previous one must be uninstalled first.
 
 The run summary shows the MD5 and SHA-256 of the APK, so you can compare them without downloading it. ZIP timestamps, permissions, entry order and compression level are fixed, reports use LF line endings, and Rust build paths are mapped to a fixed prefix.
 

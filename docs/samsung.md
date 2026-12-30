@@ -38,7 +38,7 @@ Set the property to `""` to turn it off again. A failed start of the framework a
 ## Test steps
 
 1. Uninstall the existing OpenAlive (`org.aliveclean`). It has another signing key. Its settings and imported photos are deleted.
-2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.2-arm64-v8a.apk`.
+2. Install the APK. On a computer: `adb install OpenAlive-0.4.44-samsung.3-arm64-v8a.apk`.
 3. Keep the module disabled in LSPosed for the first round. Open the app. The status row should read `LSPosed: off (optional)` and `Root: not needed`, without a superuser prompt.
 4. Open **Alive wallpapers**, choose a photo and tap **Apply**. In the system preview choose home and lock screen if it is offered. Note which choices appear.
 5. Go to the home screen. The wallpaper should be there.

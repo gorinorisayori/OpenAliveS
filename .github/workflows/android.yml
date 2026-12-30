@@ -148,6 +148,9 @@ jobs:
           if [[ ! "$TEST_TAG" =~ ^test-[0-9]+$ ]]; then echo '::error::The tag must look like test-1'; exit 1; fi
           (cd dist && sha256sum --check SHA256SUMS)
           version=$(python3 -c 'import json; print(json.load(open("dist/build-report.json"))["version"])')
+          # The update check in the app reads the last line; see UpdateRelease.java.
+          signer=$(python3 -c 'import json; print(json.load(open("dist/build-report.json"))["signer"])')
+          { cat docs/test-release-notes.md; printf '\nSigner SHA-256: `%s`\n' "$signer"; } > "$RUNNER_TEMP/notes.md"
           gh release create "$TEST_TAG" dist/*.apk dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "OpenAlive $version ($TEST_TAG, untested)" --prerelease \
-            --notes-file docs/test-release-notes.md
+            --notes-file "$RUNNER_TEMP/notes.md"
