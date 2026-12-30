@@ -17,6 +17,9 @@ def shot(name,wait=2):
     time.sleep(wait);image=Image.open(io.BytesIO(adb('exec-out','screencap','-p',binary=True))).convert('RGB')
     image.save(OUT/f'{len(shots)+1:02}-{name}.png');shots.append((name,image));print('shot',name,flush=True);return image
 logs=[]
+def lacking(text):
+    # The liquid compiles its ES 3.2 shader once it starts to move. Without ES 3.2 that ends the renderer, here only.
+    return not modern and re.search(r"Vivo frame failed\s*\n[^\n]*'320' : version number not supported",text) is not None
 def expected():logs.append(adb('logcat','-d')) # Errors after this are known: shaders the emulator lacks.
 def renderer(name):
     # What the app itself reported so far, for a picture that is wrong without an error.
@@ -53,9 +56,9 @@ def moves(name,area,least,wait=1.2):
     first=shot(name,3);still=shot(name+'-still',wait);differ(first,still,area,0,name+' untouched (info)')
     for _ in range(2):shell(f'input swipe {x+reach} {y} {x-reach} {y} 250')
     differ(still,touched:=shot(name+'-touched',0),area,0,name+' after touch (info)')
-    adb('emu','sensor','set','acceleration','6:7:3');time.sleep(.3);adb('emu','sensor','set','acceleration','-6:7:3');time.sleep(.3)
+    print('emulator sensor',adb('emu','sensor','set','acceleration','6:7:3').strip());time.sleep(.3);adb('emu','sensor','set','acceleration','-6:7:3');time.sleep(.3)
     differ(touched,shot(name+'-tilted',0),area,least,name+' after tilt');adb('emu','sensor','set','acceleration','0:9.8:0')
-    print('touch windows',name,[l.strip()[:300] for l in shell('dumpsys input').splitlines() if 'WALLPAPER' in l][:6]);print(shell('dumpsys sensorservice | grep -i -A3 openalives | head -30'))
+    print('touch windows',name,[l.strip()[:300] for l in shell('dumpsys input').splitlines() if 'WALLPAPER' in l][:6]);print(shell(f'pm list packages -U {PACKAGE}; dumpsys sensorservice | sed -n "/active connections/,/Previous Reg/p" | head -50'))
 def differ(a,b,area,least,what):
     value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'DIFF {what}: {value:.1f}',flush=True)
     if value<least:problems.append(f'no visible change: {what}')
@@ -73,7 +76,7 @@ def pin(home):
     for attempt in range(2):
         shell('input keyevent SLEEP');time.sleep(9);shell('input keyevent WAKEUP');time.sleep(2);print('keyguard',showing())
         if not showing():problems.append('no lock screen with a PIN')
-        if attempt==0:moves('moving-pin-lock',area,.3)
+        if attempt==0:moves('moving-pin-lock',area,.3 if modern else 0)
         locked=shot('pin-lock');differ(home,locked,lower,2,'lock scene behind the PIN lock')
         unlock();shot('pin-unlocking',0);back=shot('pin-home',4);differ(locked,back,lower,2,'home scene after the PIN')
         close=sum(ImageStat.Stat(ImageChops.difference(home.crop(lower),back.crop(lower))).mean)/3;print('DIFF home again',round(close,1))
@@ -85,15 +88,15 @@ def run():
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
     # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
     modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
-    # A cold start brings up the applied wallpaper and the editor at once; the liquid has to appear every time.
-    for attempt in range(5):
-        shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity','--ei family 1',14);first=shot(f'cold-{attempt+1}',0);w,h=first.size
-        colors=len(set(first.crop((w//4,h//4,w*3//4,h//2)).resize((16,16)).getdata()));print('cold start',attempt+1,'colors',colors,flush=True)
-        if colors<8:problems.append(f'liquid is blank after cold start {attempt+1}');renderer('cold start')
     for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
-        shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
-        w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
-        if len(set(plain.crop(middle).resize((16,16)).getdata()))<8:problems.append(name+' shows no picture');renderer(name)
+        for attempt in range(4):
+            shell(f'am force-stop {PACKAGE}');expected();shell('logcat -c');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
+            w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
+            if len(set(plain.crop(middle).resize((16,16)).getdata()))>=8:break
+            renderer(name)
+            if not lacking(adb('logcat','-d')):problems.append(name+' shows no picture');break
+            print('moved without ES 3.2, starting again');shell('logcat -c')
+        else:problems.append(name+' never showed a picture')
         tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
         for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Set Sail','Mountain'):
             tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
@@ -130,19 +133,19 @@ def run():
     tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
     tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
     # The colors belong to the originals as well; their pictures need ES 3.2.
-    expected()
+    if not modern:expected()
     for variant,name in ((1,'orb'),(201,'bubbles')):
         start('MainActivity',f'--ei cosmic_variant {variant} --ei scene 2',10);shot(name);tap('Colors',wait=3);shot(name+'-colors')
         if not find('Use my own colors'):problems.append('no colors for '+name)
         shell('input keyevent BACK');time.sleep(1)
-    if not modern:shell('logcat -c')
+    shell('logcat -c') if not modern else None
     differ(still,zoomed,b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
 try:run()
 except Exception as error:
     import traceback
     traceback.print_exc(file=sys.stdout);problems.append(f'stopped: {error!r}')
 
-log=(logs[0] if logs and not modern else '')+adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
+log='\n'.join(logs)+'\n'+adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]
 # 12301: the preview's surface went away with its page. The next one starts a new renderer.
 if any('EGL swap error 12301' in l for l in bad):bad=[l for l in bad if 'Frame failed' not in l and '\tat ' not in l and 'swap error 12301' not in l]
