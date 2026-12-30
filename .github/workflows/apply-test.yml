@@ -1,0 +1,55 @@
+name: Apply on an emulator
+
+# Stock Android only. It shows faults of the app itself, not of a vendor's wallpaper preview.
+on:
+  push:
+    paths: ['.github/workflows/apply-test.yml', 'tests/emulator/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['35', 'newest']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: tests/emulator
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Free disk space and allow KVM
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL &
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; wait; df -h /
+      - name: Get the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[]|select(.draft|not)][0].tag_name')
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/apk"; ls -l "$RUNNER_TEMP/apk"
+      - name: Start the emulator
+        run: |
+          sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-[^ ]+;google_apis(_ps16k)?;x86_64' | sort -uV | tee /tmp/images
+          if [[ '${{ matrix.api }}' == newest ]]; then image=$(grep -E 'android-[0-9.]+;google_apis;' /tmp/images | tail -1); else image='system-images;android-${{ matrix.api }};google_apis;x86_64'; fi
+          echo "image $image"; yes | sdkmanager emulator "$image" >/dev/null
+          echo no | avdmanager create avd -n test -k "$image" -d pixel_6 --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -partition-size 8192 > /tmp/emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 /tmp/emulator.log; exit 1; }
+          sleep 20
+      - name: Apply the wallpaper
+        run: python3 tests/emulator/apply.py "$RUNNER_TEMP"/apk/*.apk out
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apply-${{ matrix.api }}
+          path: out/
+          retention-days: 7
