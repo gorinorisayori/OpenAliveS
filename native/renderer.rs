@@ -156,7 +156,7 @@ impl Scene {
         let matrix=frame.matrix(25);
         let matrix=math::mul(math::translate(0.,1.),math::mul(math::scale(1.,-1.),matrix));
         p.m4("u_texture_matrix",&matrix);p.m4("u_decorator_matrix",&frame.matrix(41));self.quad.draw();
-        #[cfg(target_os="android")]{use std::sync::atomic::{AtomicU32,Ordering};static N:AtomicU32=AtomicU32::new(0);let n=N.fetch_add(1,Ordering::Relaxed);
+        #[cfg(target_os="android")]unsafe{use std::sync::atomic::{AtomicU32,Ordering};static N:AtomicU32=AtomicU32::new(0);let n=N.fetch_add(1,Ordering::Relaxed);
             #[link(name="GLESv3")]extern "C"{fn glGetUniformfv(p:u32,l:i32,v:*mut f32);fn glGetUniformLocation(p:u32,n:*const std::ffi::c_char)->i32;fn glReadPixels(x:i32,y:i32,w:i32,h:i32,f:u32,t:u32,p:*mut c_void);fn glGetError()->u32;fn glGetIntegerv(p:u32,v:*mut i32);}
             if n==0||n==5||n%60==40&&n<900{
                 let mut s=format!("LENS n={n} err={:x} decor={decor} state={l:?}",glGetError());let id=self.aod_program.id;
