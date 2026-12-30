@@ -1,6 +1,6 @@
 """Photo effects over a Vivo wallpaper and the home screen position, on a running emulator with root and the app installed.
 
-Usage: mix.py OUTPUT_DIR [PACKAGE]. Fails if the renderer reports an error or a picture stays the same where it has to change.
+Usage: mix.py OUTPUT_DIR [PACKAGE] [vivo|photos|live]. Fails if the renderer reports an error or a picture stays the same where it has to change.
 Prints one small overview picture as base64 (between SHEET lines), so the result can be judged from the job log alone.
 """
 import base64,io,pathlib,re,subprocess,sys,time
@@ -9,6 +9,7 @@ from PIL import Image,ImageChops,ImageDraw,ImageStat
 
 OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
 PACKAGE=sys.argv[2] if len(sys.argv)>2 else 'org.openalives'
+PARTS=sys.argv[3:] or ['vivo','photos','live']
 shots,problems,stalls=[],[],[]
 def adb(*args,binary=False):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=200);return r.stdout if binary else r.stdout.decode('utf-8','replace')
@@ -114,6 +115,8 @@ def run():
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
     # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
     modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
+    for part in PARTS:{'vivo':vivo,'photos':photos,'live':live}[part]()
+def vivo():
     for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
         for attempt in range(4):
             shell(f'am force-stop {PACKAGE}');expected();shell('logcat -c');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
@@ -141,13 +144,15 @@ def run():
         shell('input keyevent HOME');applied=shot('phone-home',6)
         shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
         shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)');pin(applied)
-    # The same position for a photo and a live wallpaper with its own mesh and multisampling.
+def photos():
     start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
     start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
     slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
     stages()
+def live():
+    # The home position of a live wallpaper with its own mesh and multisampling.
     start('MainActivity','--ei cosmic_variant 301 --ei scene 2',10);shot('live-gradient')
-    start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
+    start('MainActivity','--ei cosmic_variant 501 --ei scene 2',12);shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
     still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');zoomed=shot('live-zoomed')
     if len(set(zoomed.crop(b).resize((16,16)).getdata()))<8:problems.append('the zoomed live wallpaper is blank')
     slide('Zoom',.02);tap('Done',wait=3)
