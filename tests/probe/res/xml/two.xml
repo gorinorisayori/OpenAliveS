@@ -1,0 +1,1 @@
+<!-- OpenAlive's attributes plus a thumbnail and an author. --><wallpaper xmlns:android="http://schemas.android.com/apk/res/android" android:thumbnail="@drawable/icon" android:author="@string/author" android:description="@string/about" android:settingsActivity="org.aliveprobe.Main" android:supportsAmbientMode="false" android:showMetadataInPreview="true"/>

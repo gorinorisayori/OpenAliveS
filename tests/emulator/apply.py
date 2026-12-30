@@ -1,6 +1,6 @@
 """Applies the wallpaper through the system preview on a running emulator and saves what happened.
 
-Usage: apply.py APK OUTPUT_DIR. Needs adb. The emulator is stock Android, so a pass says nothing
+Usage: apply.py APK OUTPUT_DIR. Needs adb. The test app in tests/probe is recognized by its name. The emulator is stock Android, so a pass says nothing
 about the preview of a phone vendor; a failure here is a fault of the app.
 """
 import pathlib,re,subprocess,sys,time
@@ -42,12 +42,22 @@ def wallpaper(name):
 print(shell('getprop ro.build.fingerprint; getprop ro.product.cpu.abilist'))
 print(adb('install','-r',APK,check=True,timeout=900))
 shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c');wallpaper('before')
+def preview():
+    for _ in range(3):
+        if not tap(r'Set wallpaper|Apply|Set','preview',3):return
+        if tap(r'(Home and lock screens?|Home screen and lock screen|Home & lock screens?|Set|Apply|Home screen)','destination',2):return
+if 'probe' in APK:
+    shell('am start -W -n org.aliveprobe/.Main');time.sleep(3);good=0
+    for number in '123':
+        if tap(number+' .*','probe'):preview();time.sleep(8)
+        good+='Probe$'+{'1':'One','2':'Two','3':'Three'}[number] in wallpaper('probe-'+number)
+        shell('am start -W -n org.aliveprobe/.Main');time.sleep(3)
+    print(next((l for l in (n.get('text') or '' for n in nodes()) if 'now:' in l),'no report'))
+    print('PROBE_OK' if good==3 else f'PROBE_FAILED {good}');sys.exit(good!=3)
 shell(f'am start -W -n {PACKAGE}/.MainActivity');time.sleep(12)
 tap('Apply( to)?','editor')
 time.sleep(5)
-for _ in range(3):
-    if not tap(r'Set wallpaper|Apply|Set','preview',3):break
-    if tap(r'(Home and lock screens?|Home screen and lock screen|Home & lock screens?|Set|Apply|Home screen)','destination',2):break
+preview()
 time.sleep(12);look('after')
 shell('input keyevent HOME');time.sleep(6);look('home');text=wallpaper('after')
 shell('input keyevent SLEEP');time.sleep(6);shell('input keyevent WAKEUP');time.sleep(4);look('lock')

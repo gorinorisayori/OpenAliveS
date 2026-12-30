@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.aliveprobe" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+  <!-- Requested by OpenAlive as well; ordinary apps are never granted it. -->
+  <uses-permission android:name="android.permission.AMBIENT_WALLPAPER"/>
+  <uses-feature android:name="android.software.live_wallpaper" android:required="true"/>
+  <queries><package android:name="org.aliveclean"/><intent><action android:name="android.service.wallpaper.CHANGE_LIVE_WALLPAPER"/></intent></queries>
+  <application android:label="Wallpaper test" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+    <activity android:name=".Main" android:exported="true" android:screenOrientation="portrait" android:configChanges="orientation|screenSize|screenLayout|uiMode">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+    <service android:name=".Probe$One" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/one"/>
+    </service>
+    <service android:name=".Probe$Two" android:label="Test 2" android:icon="@drawable/icon" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/two"/>
+    </service>
+    <service android:name=".Probe$Three" android:label="Test 3" android:icon="@drawable/icon" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">
+      <intent-filter><action android:name="android.service.wallpaper.WallpaperService"/></intent-filter>
+      <meta-data android:name="android.service.wallpaper" android:resource="@xml/three"/>
+    </service>
+  </application>
+</manifest>
