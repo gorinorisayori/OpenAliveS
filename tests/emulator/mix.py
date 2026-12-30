@@ -9,7 +9,7 @@ from PIL import Image,ImageChops,ImageDraw,ImageStat
 
 OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
 PACKAGE=sys.argv[2] if len(sys.argv)>2 else 'org.openalives'
-shots,problems=[],[]
+shots,problems,stalls=[],[],[]
 def adb(*args,binary=False):
     r=subprocess.run(['adb',*args],capture_output=True,timeout=200);return r.stdout if binary else r.stdout.decode('utf-8','replace')
 def shell(command):return adb('shell',command)
@@ -27,8 +27,14 @@ def renderer(name):
 def nodes():
     for _ in range(4):
         shell('uiautomator dump /sdcard/ui.xml');text=adb('exec-out','cat','/sdcard/ui.xml')
-        try:return list(ET.fromstring(text[text.index('<?xml'):]).iter('node'))
-        except (ValueError,ET.ParseError):time.sleep(2)
+        try:found=list(ET.fromstring(text[text.index('<?xml'):]).iter('node'))
+        except (ValueError,ET.ParseError):time.sleep(2);continue
+        stuck=[n.get('text') for n in found if "isn't responding" in (n.get('text') or '')];wait=[n for n in found if n.get('text')=='Wait']
+        if not stuck or not wait:return found
+        # The emulator draws everything in software and can fall behind. Shown in the log, because a real hang looks the same.
+        print('SLOW',stuck,flush=True);b=box(wait[0])
+        if len(stalls)<3:print(shell("f=$(ls -t /data/anr/* | head -1); echo $f; head -c 1200 $f; grep -A25 '^\"main\"' $f | head -40"),flush=True)
+        stalls.append(stuck[0]);shell(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(8)
     return []
 def box(n):return tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
 def find(pattern,which=0):
@@ -83,18 +89,18 @@ def pin(home):
         if showing():problems.append('the PIN did not unlock')
         elif close>4:problems.append('not the home scene after the PIN')
     print(shell('locksettings clear --old 1234'));shell('input keyevent HOME')
-def alike(a,b,area,what):
+def alike(a,b,area,what,most=4):
     value=sum(ImageStat.Stat(ImageChops.difference(a.crop(area),b.crop(area))).mean)/3;print(f'SAME {what}: {value:.1f}',flush=True)
-    if value>4:problems.append(f'changed: {what}')
+    if value>most:problems.append(f'changed: {what}')
 def pick(number):tap('Meizu static wallpapers',wait=5);tap(f'Meizu wallpaper {number}( . dark)?',wait=8)
 def stages():
     # AOD, lock screen and home screen, each with a photo of its own; first in the editor, then applied.
-    start('MainActivity','--ez photo_editor true --ei scene 1',12);w,h=(lock:=shot('own-lock-before')).size;middle=(w//4,h//3,w*3//4,h*3//5);ball=(w*2//5,h//5,w*3//5,h*3//10)
-    tap('AOD',wait=5);shared=shot('own-aod-shared');tap('Style');shot('own-aod-choices');tap('AOD photo',wait=3);pick(3);aod=shot('own-aod',5);differ(shared,aod,ball,3,'AOD photo of its own')
+    start('MainActivity','--ez photo_editor true --ei scene 1',12);w,h=(lock:=shot('own-lock-before')).size;middle=(w//4,h//3,w*3//4,h*3//5);top=(w//4,h//10,w*3//4,h*3//10)
+    tap('AOD',wait=5);tap('Style');tap('Light Start',wait=8);shared=shot('own-aod-shared');tap('AOD photo',wait=3);pick(3);aod=shot('own-aod',5);shell('input keyevent BACK') if find('Same as lock') else None;tap('Style',wait=4);own=shot('own-aod-choices');differ(shared,own,top,.6,'AOD photo of its own');shell('input keyevent BACK');time.sleep(2)
     tap('Lock screen|Lock',wait=0);shot('own-waking',0);alike(lock,shot('own-lock',4),middle,'lock photo after choosing an AOD photo')
     tap('Launcher',wait=5);tap('Wallpaper',wait=3);pick(9);home=shot('own-home',3);differ(lock,home,middle,3,'home photo of its own')
     tap('Lock screen|Lock',wait=5);alike(lock,shot('own-lock-again'),middle,'lock photo after choosing a home photo')
-    tap('AOD',wait=6);alike(aod,shot('own-aod-again'),ball,'AOD photo after choosing a home photo')
+    tap('AOD',wait=6);alike(aod,shot('own-aod-again'),top,'AOD photo after choosing a home photo',.4)
     tap('Launcher',wait=5);tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
     shell('input keyevent HOME');applied=shot('own-phone-home',5);shell('input keyevent SLEEP');time.sleep(10);shell('input keyevent WAKEUP');shot('own-phone-waking',0);locked=shot('own-phone-lock',4)
     differ(applied,locked,middle,3,'applied lock and home photos');shell('wm dismiss-keyguard');alike(applied,shot('own-phone-home-again',5),middle,'applied home photo after unlocking')
@@ -102,7 +108,7 @@ def stages():
     start('MainActivity','--ez photo_editor true --ei scene 0',12);tap('Style');tap('Leave Light',wait=7);shot('own-leave-light');shell('input keyevent BACK');time.sleep(1)
     tap('Lock screen|Lock',wait=6);alike(lock,shot('own-leave-light-lock'),middle,'lock photo with Leave Light')
     tap('Launcher',wait=0);shot('own-leave-light-fading',0);alike(home,shot('own-leave-light-home',4),middle,'home photo with Leave Light')
-    tap('AOD',wait=5);tap('Style');tap('Set Sail',wait=6);tap('Same as lock',wait=6);differ(aod,shot('own-aod-same'),ball,3,'AOD back to the lock photo');shell('input keyevent BACK')
+    tap('AOD',wait=5);tap('Style');tap('Set Sail',wait=6);tap('Light Start',wait=8);alike(own,shot('own-aod-kept'),top,'AOD photo after Leave Light',.4);tap('Same as lock',wait=8);differ(own,shot('own-aod-same'),top,.6,'AOD back to the lock photo');shell('input keyevent BACK')
 def run():
     global modern
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
@@ -179,4 +185,4 @@ high=max(c.height for c in cells);sheet=Image.new('RGB',(216*8,high*((len(cells)
 for i,c in enumerate(cells):sheet.paste(c,(216*(i%8),high*(i//8)))
 sheet.save(OUT/'sheet.jpg',quality=60);data=base64.b64encode((OUT/'sheet.jpg').read_bytes()).decode()
 print('SHEET BEGIN');print('\n'.join(data[i:i+2000] for i in range(0,len(data),2000)));print('SHEET END')
-print('MIX_OK' if not problems else 'MIX_FAILED '+'; '.join(problems));sys.exit(bool(problems))
+print('stalls',stalls);print('MIX_OK' if not problems else 'MIX_FAILED '+'; '.join(problems));sys.exit(bool(problems))

@@ -251,7 +251,7 @@ final class OfficialEditor implements AutoCloseable {
         clock.scene((live?chosen.liveAod:chosen.aod)==1&&mode==0);
         ui.find(bars[2],"btn_following_lockscreen").setVisibility(chosen.cosmic!=0?View.GONE:View.VISIBLE);
         ImageView following=(ImageView)ui.find(bars[2],"iv_following_lockscreen");
-        following.setImageDrawable(ui.getDrawable(ui.id("drawable","ic_wallpaper_picker")));following.setSelected(chosen.followLock);
+        following.setImageDrawable(icon("ic_wallpaper_picker"));following.setSelected(chosen.followLock);
         // Keep the official photo button but make the shared-photo destination explicit.
         ((TextView)ui.find(bars[1],"tv_wallpaper_picker")).setText(live?"Wallpaper":chosen.lockPhotoLabel());
         if(visiblePanel!=null)visiblePanel.refresh();
@@ -398,7 +398,7 @@ final class OfficialEditor implements AutoCloseable {
             if(choice.image.endsWith(".png")){
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setImageDrawable(thumbnail(choice.image));
             }else{
-                image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);image.setImageDrawable(ui.getDrawable(ui.id("drawable",choice.image)));
+                image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);image.setImageDrawable(icon(choice.image));
             }
             view.setOnClickListener(v->{
                 if(busy)return;
@@ -409,6 +409,13 @@ final class OfficialEditor implements AutoCloseable {
                 else actions.choose((options.cosmic!=0?"live_":"")+(panel.aod?"aod":mode==1?"lock":"home"),choice.value);
             });
         }
+    }
+    /** An icon in its normal color. The original color list makes it disappear in a selected button. */
+    private Drawable icon(String name){
+        Drawable source=ui.getDrawable(ui.id("drawable",name)).mutate();source.setState(new int[]{android.R.attr.state_enabled});
+        android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(source.getIntrinsicWidth(),source.getIntrinsicHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+        source.setBounds(0,0,bitmap.getWidth(),bitmap.getHeight());source.draw(new android.graphics.Canvas(bitmap));
+        return new android.graphics.drawable.BitmapDrawable(ui.getResources(),bitmap);
     }
     private Drawable thumbnail(String name){
         Drawable.ConstantState cached=thumbnails.get(name);if(cached!=null)return cached.newDrawable(activity.getResources());
