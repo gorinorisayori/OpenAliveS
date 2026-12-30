@@ -318,8 +318,8 @@ final class RenderLoop {
     }
     private void render(long time){
         if(!renderingVisible()||(scene==0&&cosmic==null&&vivo==null))return;
-        shown=null;float progress=pose.sample(time);boolean moved=pose.used()&&progress!=0;
-        if(vivo!=null&&scene==0){try{vivo.draw();if(moved)presentMoved();if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Vivo EGL swap failed");if(clockToken!=0)reportClock(false);if(vivo.transitionActive()||pose.active())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
+        float progress=pose.sample(time);boolean moved=pose.used()&&progress!=0;
+        if(vivo!=null&&scene==0){try{vivo.draw();if(moved)presentMoved();else shown=null;if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Vivo EGL swap failed");if(clockToken!=0)reportClock(false);if(vivo.transitionActive()||pose.active())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
         if(cosmic!=null){
             try{
                 boolean continuous=preview||(mode==0?cosmicContinuousAod:cosmicContinuousHome);
@@ -355,7 +355,7 @@ final class RenderLoop {
             if(pacer.due(time)||!moving){
                 if(vivo!=null){vivo.draw();guard.enter();}
                 int input=photo;float inputAspect=aspect;
-                if(vivo!=null){float[] part=pose.rect((float)width/height,width,height);stage().capture();input=stage().captured(part);inputAspect=(float)width/height;if(moved)shown=part;}
+                if(vivo!=null){float[] part=pose.rect((float)width/height,width,height);stage().capture();input=stage().captured(part);inputAspect=(float)width/height;shown=moved?part:null;}
                 else if(moved){input=stage().photo(0,photo,pose.rect(aspect,width,height));inputAspect=(float)width/height;}
                 stageHomePhoto(moved);
                 if(!NativeScene.effects(scene,frameMotion==null?textureMotion.packet():frameSample.textures))throw new IllegalStateException("Invalid texture effect packet");
