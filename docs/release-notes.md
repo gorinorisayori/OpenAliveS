@@ -1,7 +1,7 @@
 0.4.44-samsung.5: mixed Vivo wallpapers and a home screen position. **Checked on an emulator only, not yet on a phone.**
 
-- The Vivo wallpapers (liquid, lenticular, flash card) can now be combined with the photo effects: **AOD & home effects** in their editor offers the AOD animations, lock screen textures and home screen effects. The Vivo motion keeps running underneath. With nothing chosen they look as before.
-- **Home position** in the Vivo editor, **Position** on the Home tab of the photo editor, and **Home screen position** in the animation settings of live wallpapers: zoom and move the wallpaper for the home screen only, and set speed, smoothness and bounce of the movement from the lock screen. Choosing another wallpaper starts centered again. Super wallpapers from Xiaomi have their own camera path and are not affected.
+- The Vivo wallpapers (liquid, lenticular, flash card) now have **AOD**, **Lock screen** and **Launcher** in their editor, like the photo wallpapers. Each has its own choice: AOD animation, lock screen texture and launcher effect. The Vivo motion keeps running underneath. With nothing chosen they look as before.
+- **Position** under Launcher in the Vivo and photo editors, and **Home screen position** in the animation settings of live wallpapers: zoom and move the wallpaper for the home screen only, and set speed, smoothness and bounce of the movement from the lock screen. Choosing another wallpaper starts centered again. Super wallpapers from Xiaomi have their own camera path and are not affected.
 
 0.4.44-samsung.4: own app ID. **Not yet confirmed on a phone.**
 

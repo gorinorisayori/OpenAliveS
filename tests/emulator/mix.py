@@ -32,11 +32,6 @@ def tap(pattern,which=0,wait=2):
         if b:shell(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(wait);print('tap',pattern,which,flush=True);return True
         time.sleep(2)
     problems.append('not found: '+pattern);print('labels',[n.get('text') for n in nodes() if n.get('text')],flush=True);return False
-def aod(name,wait=7):
-    # The list is wider than the screen.
-    if not find(name):
-        b=find('Vivo original') or find('Set Sail');shell(f'input swipe 900 {(b[1]+b[3])//2} 100 {(b[1]+b[3])//2} 300');time.sleep(1)
-    tap(name,wait=wait)
 def slide(name,share):
     b=find(name,-1)
     if not b:problems.append('no slider '+name);return
@@ -53,19 +48,19 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
     w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
     if len(set(plain.crop(middle).resize((16,16)).getdata()))<8:problems.append(name+' shows no picture')
-    if not tap('AOD & home effects'):continue
+    tap('AOD',wait=3);original=shot(name+'-aod');tap('AOD animation')
     for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Mountain',):
-        aod(effect);differ(plain,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,4,name+' '+effect)
-    tap('Reeded',1,6);differ(plain,shot(name+'-home-reeded'),middle,.5,name+' home effect')
+        tap(effect,wait=7);differ(original,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,2,name+' '+effect)
+    shell('input keyevent BACK');time.sleep(1);tap('Lock screen',wait=0);shot(name+'-waking',0);differ(plain,shot(name+'-lock',3),middle,0,name+' lock (info)')
+    tap('Launcher',wait=3);tap('Special effect');tap('Reeded',wait=7);differ(plain,shot(name+'-launcher'),middle,.5,name+' launcher effect')
+    shell('input keyevent BACK');time.sleep(1)
     if family!=1:continue
-    shell('input keyevent BACK');time.sleep(2)
-    tap('AOD',wait=3);shot('back-to-aod');tap('Lock',wait=0);shot('aod-to-lock',0);shot('lock',3)
-    tap('Home position',wait=5);before=shot('position')
+    tap('Position',wait=5);before=shot('position')
     slide('Zoom',.6);b=find('Wallpaper preview.*');x,y=(b[0]+b[2])//2,(b[1]+b[3])//2;differ(before,shot('zoomed'),b,2,'zoom')
     shell(f'input swipe {x} {y} {x+(b[2]-b[0])//3} {y+(b[3]-b[1])//4} 500');placed=shot('dragged')
     slide('Speed',.05);slide('Bounce',.5);time.sleep(4)
     tap('Lock',wait=4);lock=shot('position-lock');differ(before,lock,b,0,'lock stays (info)');differ(placed,lock,b,2,'home and lock position')
-    tap('Done',wait=4);tap('Home',wait=4);shot('editor-home')
+    tap('Done',wait=4);tap('Launcher',wait=4);shot('editor-home')
     tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
     shell('input keyevent HOME');applied=shot('phone-home',6)
     shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
