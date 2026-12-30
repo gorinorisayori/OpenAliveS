@@ -16,6 +16,8 @@ def shell(command):return adb('shell',command)
 def shot(name,wait=2):
     time.sleep(wait);image=Image.open(io.BytesIO(adb('exec-out','screencap','-p',binary=True))).convert('RGB')
     image.save(OUT/f'{len(shots)+1:02}-{name}.png');shots.append((name,image));print('shot',name,flush=True);return image
+logs=[]
+def expected():logs.append(adb('logcat','-d')) # Errors after this are known: shaders the emulator lacks.
 def renderer(name):
     # What the app itself reported so far, for a picture that is wrong without an error.
     print('app log',name);print('\n'.join(l[:300] for l in adb('logcat','-d').splitlines() if re.search(r'AliveClean|E AndroidRuntime|FATAL|GL_INVALID|GLConsumer',l))[-6000:],flush=True)
@@ -49,7 +51,7 @@ def moves(name,area,least,wait=1.2):
     # Whether the picture changes by itself or after a swipe: once untouched, once after swiping, once after tilting.
     x,y=(area[0]+area[2])//2,(area[1]+area[3])//2;reach=(area[2]-area[0])//2
     first=shot(name,3);still=shot(name+'-still',wait);differ(first,still,area,0,name+' untouched (info)')
-    for _ in range(2):shell(f'input swipe {x-reach} {y} {x+reach} {y} 250')
+    for _ in range(2):shell(f'input swipe {x+reach} {y} {x-reach} {y} 250')
     differ(still,touched:=shot(name+'-touched',0),area,0,name+' after touch (info)')
     adb('emu','sensor','set','acceleration','6:7:3');time.sleep(.3);adb('emu','sensor','set','acceleration','-6:7:3');time.sleep(.3)
     differ(touched,shot(name+'-tilted',0),area,least,name+' after tilt');adb('emu','sensor','set','acceleration','0:9.8:0')
@@ -59,6 +61,25 @@ def differ(a,b,area,least,what):
     if value<least:problems.append(f'no visible change: {what}')
 def start(activity,extra='',wait=12):shell(f'am start -W -n {PACKAGE}/org.aliveclean.{activity} {extra}');time.sleep(wait)
 
+def unlock():
+    shell('wm dismiss-keyguard');time.sleep(2)
+    for d in '1234':tap(d,wait=.2)
+    tap('Enter|OK',wait=0)
+def showing():return 'isKeyguardShowing=true' in shell('dumpsys window')
+def pin(home):
+    # A lock screen with a real PIN: the liquid has to move there, and the home scene has to follow the unlock.
+    w,h=home.size;area=(w//5,h*2//5,w*4//5,h*3//5);lower=(w//4,h//3,w*3//4,h*3//5);print(shell('locksettings set-pin 1234'))
+    moves('moving-home',area,0)
+    for attempt in range(2):
+        shell('input keyevent SLEEP');time.sleep(9);shell('input keyevent WAKEUP');time.sleep(2);print('keyguard',showing())
+        if not showing():problems.append('no lock screen with a PIN')
+        if attempt==0:moves('moving-pin-lock',area,.3)
+        locked=shot('pin-lock');differ(home,locked,lower,2,'lock scene behind the PIN lock')
+        unlock();shot('pin-unlocking',0);back=shot('pin-home',4);differ(locked,back,lower,2,'home scene after the PIN')
+        close=sum(ImageStat.Stat(ImageChops.difference(home.crop(lower),back.crop(lower))).mean)/3;print('DIFF home again',round(close,1))
+        if showing():problems.append('the PIN did not unlock')
+        elif close>4:problems.append('not the home scene after the PIN')
+    print(shell('locksettings clear --old 1234'));shell('input keyevent HOME')
 def run():
     global modern
     print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
@@ -90,7 +111,7 @@ def run():
         tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
         shell('input keyevent HOME');applied=shot('phone-home',6)
         shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
-        shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
+        shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)');pin(applied)
     # The same position for a photo and a live wallpaper with its own mesh and multisampling.
     start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')
     start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
@@ -104,29 +125,24 @@ def run():
     start('MainActivity','--ei cosmic_variant 501 --ei scene 1',12);w,h=(plain:=shot('live-lock')).size;middle=(w//4,h//4,w*3//4,h//2)
     tap('Texture');tap('Reeded|Reeded glass|Frosted|Frosted glass',wait=7);textured=shot('live-lock-texture');differ(plain,textured,middle,.5,'live lock texture');shell('input keyevent BACK');time.sleep(1)
     tap('AOD',wait=5);original=shot('live-aod');tap('Style')
-    for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy','Meizu original'):
+    for effect in ('Set Sail','Leave Light','Moon & Star','Mountain','Meizu original'):
         tap(effect,wait=7);image=shot('live-'+effect.replace(' ','').lower());differ(original,image,middle,0 if effect=='Meizu original' else 1,'live '+effect)
     tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
     tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
     # The colors belong to the originals as well; their pictures need ES 3.2.
+    expected()
     for variant,name in ((1,'orb'),(201,'bubbles')):
         start('MainActivity',f'--ei cosmic_variant {variant} --ei scene 2',10);shot(name);tap('Colors',wait=3);shot(name+'-colors')
         if not find('Use my own colors'):problems.append('no colors for '+name)
         shell('input keyevent BACK');time.sleep(1)
+    if not modern:shell('logcat -c')
     differ(still,zoomed,b,2 if len(set(still.crop(b).resize((16,16)).getdata()))>8 else 0,'live wallpaper zoom')
-
-    # A lock screen with a real PIN: the liquid has to keep moving there.
-    shell('input keyevent HOME');time.sleep(2);w,h=applied.size;lockarea=(w//5,h*2//5,w*4//5,h*3//5);print(shell('locksettings set-pin 1234'))
-    moves('moving-home',lockarea,0);shell('input keyevent SLEEP');time.sleep(8);shell('input keyevent WAKEUP');time.sleep(2)
-    print(shell('dumpsys window | grep -iE "isKeyguardShowing|mDreamingLockscreen|mWallpaperTarget|keyguardShowing" | head'))
-    moves('moving-pin-lock',lockarea,.3);shell(f'input swipe {w//2} {h*4//5} {w//2} {h//5} 300');time.sleep(2);[tap(d,wait=.3) for d in '1234'];tap('Enter|OK',wait=1);differ(applied,shot('pin-unlocked',3),(w//4,h//3,w*3//4,h*3//5),0,'home after PIN (info)')
-    print(shell('locksettings clear --old 1234'))
 try:run()
 except Exception as error:
     import traceback
     traceback.print_exc(file=sys.stdout);problems.append(f'stopped: {error!r}')
 
-log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
+log=(logs[0] if logs and not modern else '')+adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]
 # 12301: the preview's surface went away with its page. The next one starts a new renderer.
 if any('EGL swap error 12301' in l for l in bad):bad=[l for l in bad if 'Frame failed' not in l and '\tat ' not in l and 'swap error 12301' not in l]

@@ -3,6 +3,7 @@
 - The Meizu live wallpapers now have their own choices under **AOD**, **Lock screen** and **Launcher**: AOD animation, lock screen texture and launcher effect, with **Position** next to it. The wallpaper keeps moving underneath. With nothing chosen they look as before.
 - **Colors** also works on the original orb and bubble wallpapers, such as Nebula Green. Each keeps its own layout; **Use my own colors** switches back to the original colors.
 - Without ColorOS, the wallpaper keeps comparing its scene with the lock screen until the home screen is reached. On a Galaxy A36 it sometimes stayed on the lock scene after a fingerprint unlock, until an app was opened and closed. The six Xiaomi wallpapers got the same check. This was not reproduced on the emulator; the phone has to confirm it.
+- If a wallpaper cannot start, for example because unpacking the Vivo engine takes too long, it is tried again twice. Before, it stayed black.
 
 0.4.44-samsung.5: mixed Vivo wallpapers and a home screen position.
 

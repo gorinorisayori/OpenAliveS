@@ -29,6 +29,7 @@ final class RenderLoop {
     private final GlStateGuard guard=new GlStateGuard();
     private WallpaperStage stage;
     private float[] shown;
+    private Runnable retry=()->{};
     private boolean homeStaged;
     private boolean vivoDarkWallpaper;
     private float vivoAodMask=.5f;
@@ -70,7 +71,16 @@ final class RenderLoop {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&key.startsWith(SceneOptions.POSE))readPose();else reload();};
     RenderLoop(Context context){this(context,SceneOptions.APPLIED);}
     RenderLoop(Context context,String name){this.context=context.getApplicationContext();preview=SceneOptions.DRAFT.equals(name);preferences=context.getSharedPreferences(name,0);thread.start();handler=new Handler(thread.getLooper());preferences.registerOnSharedPreferenceChangeListener(changes);}
-    void attach(Surface surface,int w,int h){handler.post(()->{release();if(!surface.isValid()||w<1||h<1)return;try{init(surface,w,h);schedule();}catch(Exception e){Log.e("AliveClean","Renderer initialization failed",e);release();}});}
+    void attach(Surface surface,int w,int h){handler.post(()->start(surface,w,h,0));}
+    /** The first use of the Vivo engine unpacks it, which a busy phone may not finish in time. Without another try the wallpaper would stay black. */
+    private void start(Surface surface,int w,int h,int attempt){
+        handler.removeCallbacks(retry);release();if(closed||!surface.isValid()||w<1||h<1)return;
+        try{init(surface,w,h);schedule();}
+        catch(Exception e){
+            Log.e("AliveClean","Renderer initialization failed",e);release();
+            if(attempt<2){retry=()->start(surface,w,h,attempt+1);handler.postDelayed(retry,1000);}
+        }
+    }
     void touch(int action,float x,float y){handler.post(()->{if(vivo!=null){float[] r=shown;if(r==null)vivo.touch(action,x,y);else vivo.touch(action,r[0]+x*r[2],r[1]+y*r[3]);}if(cosmic!=null&&action==0){cosmic.interaction();schedule();}});}
     /** Position while a finger or slider moves in the editor; the stored one follows later. */
     void homePose(HomePose.Settings value){handler.post(()->{pose.set(value);schedule();});}
@@ -96,7 +106,7 @@ final class RenderLoop {
         try{vivo.crop(p,finish);schedule();}
         catch(Exception e){Log.w("AliveClean","Vivo crop failed",e);}
     }
-    void detach(){handler.post(()->{release();attachedSurface=null;});}
+    void detach(){handler.post(()->{handler.removeCallbacks(retry);release();attachedSurface=null;});}
     void mode(int next){mode(next,true);}
     void clockTransition(long token){handler.post(()->{
         if(preview||token==seenClockToken)return;
@@ -192,7 +202,7 @@ final class RenderLoop {
             Surface surface=attachedSurface;release();
             if(surface!=null&&surface.isValid()){init(surface,width,height);schedule();}return;
         }if(motion!=null){motion.close();motion=null;}closeFrame();closeCosmic();if(scene!=0)NativeScene.destroy(scene);scene=0;GLES30.glDeleteTextures(1,new int[]{photo},0);photo=0;clearAuxiliary();if(options.cosmic==0)photo=loadPhoto(options.photo,true);createScene(options);schedule();}catch(Exception e){Log.e("AliveClean","Scene reload failed",e);release();}}
-    void close(){if(closed)return;closed=true;preferences.unregisterOnSharedPreferenceChangeListener(changes);handler.post(()->{release();thread.quitSafely();});}
+    void close(){if(closed)return;closed=true;preferences.unregisterOnSharedPreferenceChangeListener(changes);handler.post(()->{handler.removeCallbacks(retry);release();thread.quitSafely();});}
     private void schedule(){if(renderingVisible()&&(scene!=0||cosmic!=null||vivo!=null)&&choreographer!=null&&!framePosted){framePosted=true;choreographer.postFrameCallback(frame);}}
     private void onVsync(long time){framePosted=false;frameTime=time;handler.post(renderTask);}
     private void stopFrames(){if(choreographer!=null)choreographer.removeFrameCallback(frame);framePosted=false;handler.removeCallbacks(renderTask);}
