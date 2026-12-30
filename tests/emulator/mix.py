@@ -49,6 +49,10 @@ def start(activity,extra='',wait=12):shell(f'am start -W -n {PACKAGE}/org.alivec
 print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
 # The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
 modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
+if 1: # DEBUG
+    start('MainActivity','--ez photo_editor true --ei scene 0',12);shot('dbg-photo');tap('Style');shot('dbg-style');tap('Set Sail',wait=6);shot('dbg-photo-sail');shell('input keyevent BACK');shot('dbg-photo-sail2',3);shading()
+    start('VivoEditorActivity','--ei family 1',20);tap('AOD',wait=3);tap('AOD animation');tap('Set Sail',wait=5);shot('dbg-liquid');shading()
+    print('\n'.join('LOG '+l for l in adb('logcat','-d').splitlines() if 'AliveClean' in l),flush=True);sys.exit(1)
 for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
     shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
     w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
