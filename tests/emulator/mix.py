@@ -85,7 +85,7 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else
     lockarea=(w//5,h*2//5,w*4//5,h*3//5);print(shell('locksettings set-pin 1234'))
     moves('moving-home',lockarea,0);shell('input keyevent SLEEP');time.sleep(8);shell('input keyevent WAKEUP');time.sleep(2)
     print(shell('dumpsys window | grep -iE "isKeyguardShowing|mDreamingLockscreen|mWallpaperTarget|keyguardShowing" | head'))
-    moves('moving-pin-lock',lockarea,.3);shell(f'input swipe {w//2} {h*4//5} {w//2} {h//5} 300');time.sleep(2);shell('input text 1234');shell('input keyevent ENTER');shot('pin-unlocked',3)
+    moves('moving-pin-lock',lockarea,.3);shell(f'input swipe {w//2} {h*4//5} {w//2} {h//5} 300');time.sleep(2);shell('input text 1234');shell('input keyevent ENTER');differ(applied,shot('pin-unlocked',3),(w//4,h//3,w*3//4,h*3//5),0,'home after PIN (info)')
     print(shell('locksettings clear --old 1234'))
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
 start('MainActivity','--ez photo_editor true --ei scene 1',12);tap('AOD',wait=4);tap('Style');tap('Set Sail',wait=7);shot('photo-set-sail')

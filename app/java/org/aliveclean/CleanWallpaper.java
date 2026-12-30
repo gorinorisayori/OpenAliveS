@@ -15,7 +15,9 @@ public final class CleanWallpaper extends WallpaperService {
         // Without ColorOS there is no SystemUI bridge; public events decide the scene.
         final StandardScenes standard=Platform.colorOs()?null:new StandardScenes();
         final android.os.Handler main=new android.os.Handler(android.os.Looper.getMainLooper());
-        final Runnable settle=this::update;
+        final Runnable settle=()->{update();watch();};
+        final Runnable check=this::check;
+        int shown=1;
         BroadcastReceiver hints;
         boolean regionObserverRegistered,receivedLayout;
         boolean wallpaperVisible,renderVisible;
@@ -108,7 +110,18 @@ public final class CleanWallpaper extends WallpaperService {
             if(isPreview()){renderer.mode(1);return;}
             boolean dark=ambient,locked=getSystemService(KeyguardManager.class).isKeyguardLocked();
             if(standard!=null){dark|=standard.asleep();locked=standard.locked(locked,android.os.SystemClock.uptimeMillis());}
-            renderer.mode(scenesState.fallback(dark,locked));
+            renderer.mode(shown=scenesState.fallback(dark,locked));watch();
+        }
+        /** Keeps comparing with the keyguard until the home scene is reached; see {@link StandardScenes#WATCH_MS}. */
+        private void watch(){
+            main.removeCallbacks(check);
+            if(standard!=null&&!isPreview()&&shown!=2&&wallpaperVisible&&!scenesState.authoritative()&&getSystemService(android.os.PowerManager.class).isInteractive())main.postDelayed(check,StandardScenes.WATCH_MS);
+        }
+        private void check(){
+            long now=android.os.SystemClock.uptimeMillis();boolean interactive=getSystemService(android.os.PowerManager.class).isInteractive();
+            if(standard.missedWake(interactive,now))ambient=false;
+            int next=ambient||standard.asleep()?0:standard.locked(getSystemService(KeyguardManager.class).isKeyguardLocked(),now)?1:2;
+            if(next!=shown){update();refreshVisibility();}else watch();
         }
         private void screenEvent(String action){
             long now=android.os.SystemClock.uptimeMillis();
@@ -122,7 +135,8 @@ public final class CleanWallpaper extends WallpaperService {
             boolean accepted=next==0?standard.sleep(time):next==1?standard.wake(time):standard.unlock(time);
             if(!accepted)return false;
             if(next!=0)ambient=false;
-            main.removeCallbacks(settle);
+            // A wake that arrives after a fingerprint unlock keeps the check that is due.
+            if(next!=1)main.removeCallbacks(settle);
             // An unlock can still be cancelled; ask the keyguard again after the animation.
             if(next==2)main.postDelayed(settle,StandardScenes.UNLOCK_GRACE_MS+100);
             return true;
@@ -143,6 +157,7 @@ public final class CleanWallpaper extends WallpaperService {
             lastDisplayState=state;
             if(next!=renderVisible){renderVisible=next;renderer.visible(next);}
             else if(next&&displayChanged)renderer.resumeDisplay();
+            watch();
         }
         @Override public void onVisibilityChanged(boolean visible){{if(Diagnostics.TRACE)android.util.Log.i("AliveClean","Wallpaper visible="+visible);}wallpaperVisible=visible;if(visible)update();refreshVisibility();}
         // Framework @SystemApi callback: absent from the public SDK's stubs.
@@ -165,6 +180,6 @@ public final class CleanWallpaper extends WallpaperService {
             if(renderer!=null&&frame.width()>0&&frame.height()>0)renderer.touch(event.getActionMasked(),event.getX()/frame.width(),event.getY()/frame.height());
         }
         @Override public void onSurfaceDestroyed(SurfaceHolder h){renderer.detach();super.onSurfaceDestroyed(h);}
-        @Override public void onDestroy(){SceneChannel.remove(this);if(counted){counted=false;ApplyCheck.engineStopped();}main.removeCallbacks(settle);if(hints!=null)unregisterReceiver(hints);displayManager.unregisterDisplayListener(displays);unregisterReceiver(state);unregisterReceiver(scenes);if(regionObserverRegistered)getContentResolver().unregisterContentObserver(area);if(dimObserverRegistered)getContentResolver().unregisterContentObserver(dimSetting);renderer.close();super.onDestroy();}
+        @Override public void onDestroy(){SceneChannel.remove(this);if(counted){counted=false;ApplyCheck.engineStopped();}main.removeCallbacks(settle);wallpaperVisible=false;main.removeCallbacks(check);if(hints!=null)unregisterReceiver(hints);displayManager.unregisterDisplayListener(displays);unregisterReceiver(state);unregisterReceiver(scenes);if(regionObserverRegistered)getContentResolver().unregisterContentObserver(area);if(dimObserverRegistered)getContentResolver().unregisterContentObserver(dimSetting);renderer.close();super.onDestroy();}
     }
 }

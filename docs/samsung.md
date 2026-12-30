@@ -19,6 +19,7 @@ The likely cause is the module of the original app. It reports ambient support f
 - Applying opens the system preview, `CHANGE_LIVE_WALLPAPER`. On the A36 this action resolves to `com.android.wallpaper.livepicker/.LiveWallpaperChange`.
 - After the preview closes, `ApplyCheck` looks for the result for about six seconds while the editor is visible. It accepts a confirmed result, a changed wallpaper ID with this app's component, or a wallpaper engine of this app that keeps running after the preview.
 - The scene follows screen on, screen off and unlock broadcasts, the wallpaper commands `goingtosleep`, `wakingup` and `keyguardgoingaway`, and the keyguard state. `StandardScenes` holds the rules, and `tests/host` checks them.
+- These events can be late or missing, above all when a fingerprint wakes and unlocks at once. While the screen is on and the home scene is not reached, the keyguard state is read four times per second. On the home screen nothing is polled.
 - While the screen sleeps, the wallpaper goes to its AOD look, so waking plays the transition to the lock scene. Samsung's own always-on display stays in charge.
 - The app never runs `su` on Samsung, and the ColorOS setup is skipped.
 

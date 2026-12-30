@@ -39,6 +39,11 @@ public final class PlatformScenesTest {
         check(!events.sleep(9150));check(mode(state,events,true,9210)==1);
         // No secure lock: wake goes straight home.
         check(events.sleep(9300));check(events.wake(9400));check(mode(state,events,false,9400)==2);
+        // Fingerprint: the wake arrives after the unlock and must not bring the lock scene back.
+        check(events.sleep(10000));check(events.unlock(10100));check(events.wake(10150));check(mode(state,events,true,10200)==2);
+        // A lost wake is noticed once the screen has been on for a while, and never while it is off.
+        check(events.sleep(20000));check(!events.missedWake(true,20500));check(!events.missedWake(false,25000));
+        check(events.missedWake(true,25000));check(mode(state,events,true,25000)==1);check(!events.missedWake(true,27000));
         System.out.println("PLATFORM_SCENES_OK "+checks);
     }
 }

@@ -19,7 +19,7 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
     private final SceneState scenes=new SceneState();
     // Only without ColorOS: keeps an unlock from bouncing back to the lock scene.
     private final StandardScenes standard=Platform.colorOs()?null:new StandardScenes();
-    private final Runnable settle=()->updateMode(false);
+    private final Runnable settle=()->updateMode(false),check=this::check;
     private BroadcastReceiver hints;
     private XiaomiPacks.Pack pack; private XiaomiPlayer.Runtime runtime; private XiaomiPlayer player;
     private SceneEngine owner; private DisplayManager displays; private boolean destroyed,ambient,ready,backdropCovered,pendingAod; private int land,mode=-1;
@@ -34,10 +34,10 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
         else if(m.what==5){backdropCovered=b.getBoolean("covered");refresh();}return true;
     }));
     private final BroadcastReceiver screen=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
-        if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))ambient=true;
+        if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))ambient=standard==null||!getSystemService(PowerManager.class).isInteractive();
         else if(Intent.ACTION_SCREEN_ON.equals(i.getAction())||Intent.ACTION_USER_PRESENT.equals(i.getAction()))ambient=false;
         if(Intent.ACTION_USER_PRESENT.equals(i.getAction()))unlocking(SystemClock.uptimeMillis());
-        else if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())&&standard!=null)standard.sleep(SystemClock.uptimeMillis());
+        else if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())&&standard!=null&&ambient)standard.sleep(SystemClock.uptimeMillis());
         if(player!=null)try{player.calendarChanged();}catch(Exception e){failure(e);}
         updateMode(false);refresh();
     }};
@@ -78,7 +78,17 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
         player.whenReady(()->{if(destroyed||owner==null||!owner.surface)return;ready=true;updateMode(true);sendOffset();refresh();});
     }catch(Exception e){failure(e);}}
     private void send(String event){if(player!=null&&ready)try{player.send(event);}catch(Exception e){failure(e);}}
-    private void updateMode(boolean force){if(owner==null)return;int next=owner.isPreview()?1:scenes.fallback(ambient,locked());setMode(next,force);}
+    private void updateMode(boolean force){if(owner==null)return;int next=owner.isPreview()?1:scenes.fallback(ambient,locked());setMode(next,force);watch();}
+    /** Keeps comparing with the keyguard until the home scene is reached; see {@link StandardScenes#WATCH_MS}. */
+    private void watch(){
+        main.removeCallbacks(check);
+        if(standard!=null&&!destroyed&&mode!=2&&owner!=null&&owner.visible&&!owner.isPreview()&&!scenes.authoritative()&&getSystemService(PowerManager.class).isInteractive())main.postDelayed(check,StandardScenes.WATCH_MS);
+    }
+    private void check(){
+        if(destroyed)return;
+        if(standard.missedWake(getSystemService(PowerManager.class).isInteractive(),SystemClock.uptimeMillis()))ambient=false;
+        int before=mode;updateMode(false);if(mode!=before)refresh();
+    }
     private boolean locked(){
         boolean keyguard=getSystemService(KeyguardManager.class).isKeyguardLocked();
         return standard==null?keyguard:standard.locked(keyguard,SystemClock.uptimeMillis());
@@ -145,7 +155,7 @@ public class XiaomiWallpaper extends WallpaperService implements DisplayManager.
         @Override public Bundle onCommand(String action,int x,int y,int z,Bundle extras,boolean result){
             if(!scenes.authoritative()){
                 if("android.wallpaper.goingtosleep".equals(action)){if(standard!=null)standard.sleep(SystemClock.uptimeMillis());ambient=true;setMode(0,false);}
-                else if("android.wallpaper.wakingup".equals(action)){if(standard!=null)standard.wake(SystemClock.uptimeMillis());ambient=false;setMode(1,false);}
+                else if("android.wallpaper.wakingup".equals(action)){if(standard!=null)standard.wake(SystemClock.uptimeMillis());ambient=false;if(standard==null)setMode(1,false);else updateMode(false);}
                 else if("android.wallpaper.keyguardgoingaway".equals(action)){unlocking(SystemClock.uptimeMillis());ambient=false;setMode(2,false);}
             }
             return super.onCommand(action,x,y,z,extras,result);
