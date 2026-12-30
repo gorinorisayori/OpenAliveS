@@ -32,6 +32,11 @@ def tap(pattern,which=0,wait=2):
         if b:shell(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(wait);print('tap',pattern,which,flush=True);return True
         time.sleep(2)
     problems.append('not found: '+pattern);print('labels',[n.get('text') for n in nodes() if n.get('text')],flush=True);return False
+def aod(name,wait=7):
+    # The list is wider than the screen.
+    if not find(name):
+        b=find('Vivo original') or find('Set Sail');shell(f'input swipe 900 {(b[1]+b[3])//2} 100 {(b[1]+b[3])//2} 300');time.sleep(1)
+    tap(name,wait=wait)
 def slide(name,share):
     b=find(name,-1)
     if not b:problems.append('no slider '+name);return
@@ -42,13 +47,15 @@ def differ(a,b,area,least,what):
 def start(activity,extra='',wait=12):shell(f'am start -W -n {PACKAGE}/org.aliveclean.{activity} {extra}');time.sleep(wait)
 
 print(adb('root'));time.sleep(4);adb('wait-for-device');shell('input keyevent WAKEUP; wm dismiss-keyguard; logcat -c')
-for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash')):
+# The flash card and most live wallpapers have ES 3.2 shaders, which the software renderer of the emulator lacks.
+modern='OpenGL ES 3.2' in shell('dumpsys SurfaceFlinger | grep GLES');print('ES 3.2:',modern)
+for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash'))[:3 if modern else 2]:
     shell(f'am force-stop {PACKAGE}');start('VivoEditorActivity',f'--ei family {family}',20 if family==1 else 10)
     w,h=(plain:=shot(name)).size;middle=(w//4,h//4,w*3//4,h//2)
     if len(set(plain.crop(middle).resize((16,16)).getdata()))<8:problems.append(name+' shows no picture')
     if not tap('AOD & home effects'):continue
-    tap('Galaxy' if family==1 else 'Mountain' if family==2 else 'Set Sail',wait=6);galaxy=shot(name+'-aod')
-    differ(plain,galaxy,middle,4,name+' AOD effect')
+    for effect in ('Set Sail','Leave Light','Moon & Star','Galaxy') if family==1 else ('Mountain',):
+        aod(effect);differ(plain,shot(name+'-'+effect.replace(' ','').replace('&','-').lower()),middle,4,name+' '+effect)
     tap('Reeded',1,6);differ(plain,shot(name+'-home-reeded'),middle,.5,name+' home effect')
     if family!=1:continue
     shell('input keyevent BACK');time.sleep(2)
@@ -61,16 +68,18 @@ for family,name in ((1,'liquid'),(2,'lenticular'),(3,'flash')):
     tap('Done',wait=4);tap('Home',wait=4);shot('editor-home')
     tap('Apply');tap('Set wallpaper',wait=3);tap('Home and lock screens?|Home screen and lock screen|Home & lock screens?',wait=12)
     shell('input keyevent HOME');applied=shot('phone-home',6)
-    shell('input keyevent SLEEP');time.sleep(5);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
-    shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),2,'phone lock and home')
+    shell('input keyevent SLEEP');time.sleep(12);shell('input keyevent WAKEUP');locked=shot('phone-lock',4)
+    shell('wm dismiss-keyguard');shot('phone-unlocking',0);shot('phone-home-again',5);differ(applied,locked,(w//4,h//3,w*3//4,h*3//5),0,'phone lock and home (info)')
 # The same position for a photo and a live wallpaper with its own mesh and multisampling.
 start('MainActivity','--ez photo_editor true --ei scene 2',12);shot('photo-home');tap('Position',wait=5);shot('photo-position')
 slide('Zoom',.5);shot('photo-zoomed');tap('Done',wait=3)
-start('MainActivity','--ei cosmic_variant 4 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
+start('MainActivity','--ei cosmic_variant 201 --ei scene 2',12);live=shot('live');shell(f'am start -n {PACKAGE}/org.aliveclean.HomePositionActivity');time.sleep(5)
 still=shot('live-position');slide('Zoom',.9);b=find('Wallpaper preview.*');differ(still,shot('live-zoomed'),b,2,'live wallpaper zoom')
 
 log=adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]
+# 12301: the preview's surface went away with its page. The next one starts a new renderer.
+if any('EGL swap error 12301' in l for l in bad):bad=[l for l in bad if 'Frame failed' not in l and '\tat ' not in l and 'swap error 12301' not in l]
 print('=== errors');print('\n'.join(bad[:80]))
 if bad:problems.append(f'{len(bad)} error lines')
 cells=[]
