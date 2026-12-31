@@ -47,6 +47,13 @@ def tap(pattern,which=0,wait=2):
         if b:shell(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}');time.sleep(wait);print('tap',pattern,which,flush=True);return True
         time.sleep(2)
     problems.append('not found: '+pattern);print('labels',[n.get('text') for n in nodes() if n.get('text')],flush=True);return False
+def reveal(label,down,w,h):
+    # Scrolls the open panel until the label shows, and reports which swipe it took.
+    for attempt,(x,near,far,wait) in enumerate(((50,74,92,400),(50,74,92,1000),(33,70,94,700),(67,70,94,1500))):
+        if find(label):print('reveal',label,'after',attempt,'swipes',flush=True);return
+        a,b=(far,near) if down else (near,far)
+        shell(f'input swipe {w*x//100} {h*a//100} {w*x//100} {h*b//100} {wait}');time.sleep(2);shot('scroll-'+label.replace(' ','').lower()+str(attempt+1),0)
+    if not find(label):print('reveal',label,'never',flush=True)
 def slide(name,share):
     b=find(name,-1)
     if not b:problems.append('no slider '+name);return
@@ -210,7 +217,7 @@ def live():
     tap('AOD',wait=5);original=shot('live-aod');tap('Style')
     for effect in ('Set Sail','Leave Light','Moon & Star','Mountain','Meizu original'):
         # The panel scrolls: Mountain is below the first two rows.
-        if effect in ('Mountain','Meizu original'):shell(f'input swipe {w//2} '+(f'{h*92//100} {h*74//100}' if effect=='Mountain' else f'{h*74//100} {h*92//100}')+' 400');time.sleep(1)
+        if effect in ('Mountain','Meizu original'):reveal(effect,effect=='Mountain',w,h)
         tap(effect,wait=7);image=shot('live-'+effect.replace(' ','').lower());differ(original,image,middle,0 if effect=='Meizu original' else 1,'live '+effect)
     tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
     tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
