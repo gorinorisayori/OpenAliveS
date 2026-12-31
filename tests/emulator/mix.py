@@ -209,6 +209,8 @@ def live():
     tap('Texture');tap('Reeded|Reeded glass|Frosted|Frosted glass',wait=7);textured=shot('live-lock-texture');differ(plain,textured,middle,.5,'live lock texture');shell('input keyevent BACK');time.sleep(1)
     tap('AOD',wait=5);original=shot('live-aod');tap('Style')
     for effect in ('Set Sail','Leave Light','Moon & Star','Mountain','Meizu original'):
+        # The panel scrolls: Mountain is below the first two rows.
+        if effect in ('Mountain','Meizu original'):shell(f'input swipe {w//2} '+(f'{h*92//100} {h*74//100}' if effect=='Mountain' else f'{h*74//100} {h*92//100}')+' 400');time.sleep(1)
         tap(effect,wait=7);image=shot('live-'+effect.replace(' ','').lower());differ(original,image,middle,0 if effect=='Meizu original' else 1,'live '+effect)
     tap('Set Sail',wait=6);shell('input keyevent BACK');time.sleep(1);tap('Lock screen|Lock',wait=0);shot('live-waking',0);differ(textured,shot('live-lock-again',4),middle,0,'live lock after AOD (info)')
     tap('Launcher',wait=5);launcher=shot('live-home');tap('Special effect');shot('live-home-effects');tap('Reeded',wait=7);differ(launcher,shot('live-home-reeded'),middle,.5,'live launcher effect');shell('input keyevent BACK')
@@ -228,7 +230,7 @@ except Exception as error:
 log='\n'.join(logs)+'\n'+adb('logcat','-d');(OUT/'logcat.txt').write_text(log)
 bad=[l[:500] for l in log.splitlines() if re.search(r' [EF] AliveClean|E AndroidRuntime|FATAL',l)]
 # 12301: the preview's surface went away with its page. The next one starts a new renderer.
-if any('EGL swap error 12301' in l for l in bad):bad=[l for l in bad if 'Frame failed' not in l and '\tat ' not in l and 'swap error 12301' not in l]
+if any('EGL swap error 12301' in l for l in bad):bad=[l for l in bad if not re.search('frame failed',l,re.I) and '\tat ' not in l and 'swap error 12301' not in l]
 print('=== errors');print('\n'.join(bad[:80]))
 if bad:problems.append(f'{len(bad)} error lines')
 cells=[]

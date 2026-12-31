@@ -30,7 +30,7 @@ Every wallpaper of the original project is included.
 | Root | Never used | Needed for the AOD setup |
 | LSPosed | Optional, slightly earlier transition timing | Needed for the linked AOD |
 
-Samsung support is written for the Galaxy A36 on One UI 9 (Android 17). **The test-5 build works on a Galaxy A36 with the LSPosed module off.** Newer builds are marked as untested until someone has run them on a phone. Whether One UI accepts the wallpaper for the lock screen, and what its AOD shows, still has to be tested. Details and the test steps are in [docs/samsung.md](docs/samsung.md).
+Samsung support is written for the Galaxy A36 on One UI 9 (Android 17). **The owner of a Galaxy A36 confirmed that the last test build before 1.0 works.** Whether One UI accepts the wallpaper for the lock screen, and what its AOD shows, still has to be tested. Details and the test steps are in [docs/samsung.md](docs/samsung.md).
 
 ## Install
 
@@ -40,7 +40,7 @@ Samsung support is written for the Galaxy A36 on One UI 9 (Android 17). **The te
 
 **Updates:** the home page checks GitHub for a newer build of this fork and shows a message. Builds signed with the same key can be downloaded and installed from there. This is the app's only network access.
 
-The Samsung builds are on this fork's [Releases page](https://github.com/gorinorisayori/OpenAliveS/releases). They are test builds, so GitHub lists them as pre-releases. The original ColorOS builds are on [Maga-King's Releases page](https://github.com/Maga-King/OpenAlive/releases). To build it yourself, see [BUILD.md](BUILD.md).
+The Samsung builds are on this fork's [Releases page](https://github.com/gorinorisayori/OpenAliveS/releases). Builds named `test-` and a number are for trying things out, so GitHub lists them as pre-releases. The original ColorOS builds are on [Maga-King's Releases page](https://github.com/Maga-King/OpenAlive/releases). To build it yourself, see [BUILD.md](BUILD.md).
 
 ## License and credits
 

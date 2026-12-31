@@ -47,7 +47,7 @@ public class UpdateTest {
             String[] part=line.split("\\t",2);UpdateRelease r=UpdateRelease.newest(part[1],part[0]);
             System.out.println(r==null?"none":String.join("|",r.version,r.sha256,r.signer,r.url,r.page,""+r.size));
         }
-        for(String[] v:new String[][]{{"0.4.44-samsung.10","0.4.44-samsung.9"},{"0.4.45-samsung.1","0.4.44-samsung.9"},{"0.5","0.4.99-samsung.3"},{"0.4.44-samsung.1","0.4.44"}})
+        for(String[] v:new String[][]{{"0.4.44-samsung.10","0.4.44-samsung.9"},{"0.4.45-samsung.1","0.4.44-samsung.9"},{"0.5","0.4.99-samsung.3"},{"0.4.44-samsung.1","0.4.44"},{"1.0","0.4.44-samsung.9"},{"1.0.1","1.0"}})
             if(UpdateRelease.compare(v[0],v[1])<=0||UpdateRelease.compare(v[1],v[0])>=0||UpdateRelease.compare(v[0],v[0])!=0)throw new AssertionError(v[0]+" "+v[1]);
     }
 }''',
@@ -69,7 +69,7 @@ def main():
     here = '0.4.44-samsung.3'
     cases = [  # installed version, releases, expected version
         (here, [old, new], '0.4.44-samsung.10'), (here, [new, old], '0.4.44-samsung.10'), (here, [old], None),
-        ('0.4.44-samsung.10', [old, new], None), (here, [], None),
+        ('0.4.44-samsung.10', [old, new], None), ('0.4.44-samsung.9', [old, release('1.0', 'v1.0')], '1.0'), ('1.0', [new, release('1.0', 'v1.0')], None), (here, [], None),
         (here, [dict(new, draft=True)], None), (here, [dict(new, assets=[])], None),
         (here, [release('0.4.45', 'v', state='starter')], None),
         (here, [release('0.4.45', 'v', digest=None)], None),

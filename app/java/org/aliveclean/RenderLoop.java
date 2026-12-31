@@ -364,7 +364,7 @@ final class RenderLoop {
     private void render(long time){
         if(!renderingVisible()||(scene==0&&cosmic==null&&vivo==null))return;
         float progress=pose.sample(time);boolean moved=pose.used()&&progress!=0;
-        if(vivo!=null&&scene==0){try{vivo.draw();if(moved)presentMoved();else shown=null;if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("Vivo EGL swap failed");if(clockToken!=0)reportClock(false);if(vivo.transitionActive()||pose.active())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
+        if(vivo!=null&&scene==0){try{vivo.draw();if(moved)presentMoved();else shown=null;if(!EGL14.eglSwapBuffers(display,window))throw new IllegalStateException("EGL swap error "+EGL14.eglGetError());if(clockToken!=0)reportClock(false);if(vivo.transitionActive()||pose.active())schedule();}catch(Exception e){Log.e("AliveClean","Vivo frame failed",e);release();}return;}
         if(cosmic!=null&&scene==0){
             try{
                 boolean moving=advanceCosmic(time)||pose.active();

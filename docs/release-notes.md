@@ -1,3 +1,19 @@
+1.0: the first full version of the unofficial English fork for Samsung phones.
+
+- **In English**, with every feature and bundled wallpaper of the original.
+- **Works without root or LSPosed.** The owner of a Galaxy A36 with One UI 9 confirmed that the last test build, 0.4.44-samsung.9, works. 1.0 is the same app apart from the version number and one log message.
+- **AOD, lock screen and home screen** can each have their own photo and effect, with the photo, Vivo and Meizu wallpapers.
+- **Position** moves and zooms the wallpaper for the home screen, with adjustable speed, smoothness and bounce.
+- **Your own colors** for the orb and bubble wallpapers.
+- **Update check** on the main page.
+
+Good to know:
+
+- Uninstall the original OpenAlive and any test build first. That deletes their settings and imported photos.
+- Samsung's own always-on display stays in charge, so the AOD look may only show briefly when the screen wakes up.
+- The Xiaomi super wallpapers have no separate photos and no home position.
+- Lenticular and flash card with separate photos were not tested separately.
+
 0.4.44-samsung.9: the photo and position buttons are where you look for them.
 
 - The AOD tab of every photo, Vivo and Meizu wallpaper has an **AOD photo** button next to the animations. The one for the home screen is now called **Home photo**. With a separate photo, the same button offers **Same as lock screen**.
