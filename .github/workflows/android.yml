@@ -20,8 +20,12 @@ on:
         description: 'Emulator test parts to run, such as ["liquid"]; empty runs all'
         type: string
         default: ''
+      release_one_time_key:
+        description: 'Publish the current version as a full release signed with a one-time key; later versions cannot update it'
+        type: boolean
+        default: false
       skip_tests:
-        description: 'Publish the test build without waiting for the emulator'
+        description: 'Publish the build without waiting for the emulator'
         type: boolean
         default: false
 
@@ -147,7 +151,7 @@ jobs:
   # so it uses its own test-N tags and does not touch the checks above.
   test-release:
     needs: [build, apply]
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.apply.result == 'success' || inputs.skip_tests) && github.event_name == 'workflow_dispatch' && inputs.test_tag != '' && !inputs.release }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.apply.result == 'success' || inputs.skip_tests) && github.event_name == 'workflow_dispatch' && inputs.test_tag != '' && !inputs.release && !inputs.release_one_time_key }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -171,3 +175,28 @@ jobs:
           gh release create "$TEST_TAG" dist/*.apk dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "OpenAlive $version ($TEST_TAG, untested)" --prerelease \
             --notes-file "$RUNNER_TEMP/notes.md"
+
+  # By hand only, for an owner who decided against a permanent key. The signed release above stays as it is.
+  one-time-key-release:
+    needs: [build, apply]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.apply.result == 'success' || inputs.skip_tests) && github.event_name == 'workflow_dispatch' && inputs.release_one_time_key && !inputs.release }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: OpenAlive-arm64-v8a
+          path: dist/
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          version=$(python3 -c 'import json; print(json.load(open("dist/build-report.json"))["version"])')
+          # The update check in the app reads the last line; see UpdateRelease.java.
+          signer=$(python3 -c 'import json; print(json.load(open("dist/build-report.json"))["signer"])')
+          { cat docs/release-notes.md; printf '\nSigner SHA-256: `%s`\n' "$signer"; } > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" dist/*.apk dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "OpenAlive $version" --latest --notes-file "$RUNNER_TEMP/notes.md"

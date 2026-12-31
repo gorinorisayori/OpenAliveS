@@ -13,6 +13,7 @@ Good to know:
 - Samsung's own always-on display stays in charge, so the AOD look may only show briefly when the screen wakes up.
 - The Xiaomi super wallpapers have no separate photos and no home position.
 - Lenticular and flash card with separate photos were not tested separately.
+- This version is signed with a one-time key. If there is ever a newer one, 1.0 has to be uninstalled first.
 
 0.4.44-samsung.9: the photo and position buttons are where you look for them.
 

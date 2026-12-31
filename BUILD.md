@@ -22,7 +22,9 @@ Keep a backup of the file and the password. If either is lost, later builds cann
 
 ### Releases
 
-Only `v*` tags, or a manual run with `release` ticked, publish a signed release. That needs the signing secret and a passing `python tools/verify_release.py`: the APK, SHA256SUMS, MD5SUMS and build-report.json must match the reviewed local build recorded in `release/expected.json`, byte for byte. If anything differs, nothing is published, and the build artifact can still be downloaded. `release/expected.json` still describes the original author's 0.4.43-preview; replace it with the hashes of a reviewed local build before the first release of this fork.
+Only `v*` tags, or a manual run with `release` ticked, publish a release signed with the permanent key. That needs the signing secret and a passing `python tools/verify_release.py`: the APK, SHA256SUMS, MD5SUMS and build-report.json must match the reviewed local build recorded in `release/expected.json`, byte for byte. If anything differs, nothing is published, and the build artifact can still be downloaded. `release/expected.json` still describes the original author's 0.4.43-preview; replace it with the hashes of a reviewed local build before the first release of this fork.
+
+Version 1.0 was published without a permanent key, by a manual run with `release_one_time_key` ticked. It makes a full release from the APK of that run, without the signing secret and the byte-for-byte check. An app installed from it cannot be updated by a later build and has to be uninstalled first.
 
 For phone tests, a manual run with a `test_tag` such as `test-1` publishes the APK of that run as a pre-release, with its SHA-256. It skips the signing secret and the byte-for-byte check, so it is not a verified release. The notes end with the SHA-256 of the signing certificate. The app's update check reads that line and offers an update in the app only if the key matches. Raise `versionCode` and the last number of `versionName` for each published build, because the check compares version numbers. Without the secret, every test build has a new one-time key, and the previous one must be uninstalled first.
 
